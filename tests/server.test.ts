@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/server/app.js";
 import { loadConfig } from "../src/server/config.js";
+import { DocumentStore } from "../src/server/document-store.js";
 import { SessionStore } from "../src/server/session-store.js";
 import { branchedSession, header, jsonl, SESSION_ID, user } from "./fixtures.js";
 
@@ -35,7 +36,7 @@ beforeAll(() => {
   writeFileSync(path.join(root, "secret.txt"), "TOP SECRET");
 
   const config = loadConfig({ SESSIONS_DIR: sessions, STATIC_DIR: web, PORT: "3456" });
-  app = createApp(config, new SessionStore(config.sessionsDir));
+  app = createApp(config, new SessionStore(config.sessionsDir), new DocumentStore(path.join(root, "no-study")));
 });
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));

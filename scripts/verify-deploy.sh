@@ -25,5 +25,8 @@ docker compose exec -T "$svc" sh -c 'ls -1 /data/sessions | head -5; echo "($(ls
 echo "== API reachable on localhost"
 curl -fsS "http://127.0.0.1:${PI_VIEWER_PORT:-3456}/api/sessions" | head -c 300; echo
 
+echo "== study documents indexed"
+curl -fsS "http://127.0.0.1:${PI_VIEWER_PORT:-3456}/api/documents" | head -c 300; echo
+
 echo "== foreign Host header is rejected (expect 403)"
 curl -s -o /dev/null -w "%{http_code}\n" -H "Host: example.com" "http://127.0.0.1:${PI_VIEWER_PORT:-3456}/"

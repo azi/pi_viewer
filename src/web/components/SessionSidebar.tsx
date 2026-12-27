@@ -14,10 +14,13 @@ function matches(s: SessionSummary, q: string): boolean {
 
 export function SessionSidebar({
   sessions,
+  documentCounts,
   selectedId,
   onSelect,
 }: {
   sessions: SessionSummary[];
+  /** Workspace file count per session id. */
+  documentCounts: Record<string, number>;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -81,6 +84,7 @@ export function SessionSidebar({
                         <span className={`session-title ${s.name ? "named" : ""}`}>{s.title}</span>
                         <span className="session-meta">
                           {formatRelative(s.updatedAt)} · {s.messageCount} 則{s.branchCount > 1 ? ` · ${s.branchCount} 分支` : ""}
+                          {documentCounts[s.id] ? <span className="doc-count" title="工作目錄檔案數">📄 {documentCounts[s.id]}</span> : null}
                         </span>
                       </a>
                     </li>

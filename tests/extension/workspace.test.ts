@@ -19,6 +19,8 @@ describe("workspace naming", () => {
     ["  ..hidden.. ", "hidden"],
     ["a\u202Eevil\u0007", "aevil"],
     ["ＡＢＣ全形", "abc全形"],
+    ["portfolio-1-%", "portfolio-1"],
+    ["issue #12 50%off", "issue-12-50-off"],
   ])("sanitizeTopic(%j) = %j", (input, expected) => {
     expect(sanitizeTopic(input)).toBe(expected);
   });

@@ -14,8 +14,9 @@ export const OUTPUT_SUBDIR = "output";
 
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9.-]{0,127}$/;
 const MAX_TOPIC_CHARS = 50;
-// Path separators, characters Windows/macOS tools choke on, and the "_" we use as field separator.
-const UNSAFE = /[\\/:*?"<>|_\s]+/gu;
+// Path separators, characters Windows/macOS tools choke on, URL-special "%" and "#",
+// and the "_" we use as field separator.
+const UNSAFE = /[\\/:*?"<>|%#_\s]+/gu;
 // C0/C1 control characters and Unicode format/separator characters (bidi overrides etc.).
 const CONTROL = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 

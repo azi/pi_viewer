@@ -130,3 +130,45 @@ export interface SessionView {
   items: DisplayItem[];
   warnings: ParseWarnings;
 }
+
+// ---------- Documents (Phase 3) ----------
+
+export type DocKind = "markdown" | "html" | "spreadsheet" | "image" | "pdf" | "text" | "other";
+/** inbox/output of a session workspace, or "legacy" for files outside sessions/. */
+export type DocArea = "inbox" | "output" | "legacy";
+
+export interface DocumentInfo {
+  /** Path relative to the study root, "/"-separated. Also the document's id. */
+  path: string;
+  /** Display name: path relative to its area folder (e.g. "assets/x.png"). */
+  name: string;
+  kind: DocKind;
+  area: DocArea;
+  bytes: number;
+  modifiedAt: string;
+  /** Session that owns the workspace; null for legacy files. */
+  sessionId: string | null;
+  /** Workspace folder name; null for legacy files. */
+  workspace: string | null;
+  topic: string | null;
+}
+
+export interface DocumentListItem extends DocumentInfo {
+  /** Linked session, when it still exists. */
+  session: { title: string; cwd: string } | null;
+  /** The workspace names a session id that no longer exists. */
+  sessionMissing: boolean;
+}
+
+export interface DocumentList {
+  documents: DocumentListItem[];
+  error?: string;
+}
+
+export interface WorkspaceView {
+  workspace: { name: string; date: string; topic: string } | null;
+  /** Other folders claiming the same session id (should not happen; shown as a warning). */
+  conflicts: string[];
+  inbox: DocumentInfo[];
+  output: DocumentInfo[];
+}

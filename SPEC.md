@@ -1,6 +1,6 @@
 # Pi Viewer — 產品與實作規格
 
-狀態：Phase 1（對話閱讀）已完成並在 Docker 主機驗證；Phase 2（Pi Extension）已實作並實測，待安裝；Phase 3–4 未開始。進度見 `README.md`。專案目錄：`/proj/pi_viewer/`。
+狀態：Phase 1（對話閱讀）已完成並在 Docker 主機驗證；Phase 2（Pi Extension）已完成並安裝；Phase 3（文件閱讀）已實作；Phase 4 未開始。進度見 `README.md`。專案目錄：`/proj/pi_viewer/`。
 
 ## 1. 使用目的
 

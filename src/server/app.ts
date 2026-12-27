@@ -1,12 +1,16 @@
 /**
  * HTTP surface. Read-only: only GET/HEAD are accepted, and every response
- * carries a restrictive CSP. The API addresses sessions by id only; no
- * client-supplied filesystem path is ever used.
+ * carries a restrictive CSP. Sessions are addressed by id; documents only by
+ * a path that must already be in the document index.
  */
+import { createReadStream } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { Hono } from "hono";
+import type { DocumentList, DocumentListItem } from "../core/types.js";
 import type { Config } from "./config.js";
+import { LEGACY_LISTED, type DocumentStore } from "./document-store.js";
 import { isValidSessionId, type SessionStore } from "./session-store.js";
 
 const CSP = [
@@ -33,6 +37,46 @@ const MIME: Record<string, string> = {
   ".json": "application/json",
 };
 
+/**
+ * Served study HTML (and SVG): sandboxed with no scripts and an opaque origin,
+ * so it can neither run code nor read the Viewer's API even if opened directly.
+ * Inline styles and data: images are allowed; nothing else loads. Relative
+ * images cannot work here anyway: the opaque origin is refused by our
+ * Cross-Origin-Resource-Policy: same-origin, which we keep so other websites
+ * cannot probe local files through <img>.
+ */
+const DOC_CSP = [
+  "sandbox",
+  "default-src 'none'",
+  "style-src 'unsafe-inline' 'self'",
+  "img-src data:",
+  "font-src data:",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+const INLINE_TYPES: Record<string, string> = {
+  ".md": "text/plain; charset=utf-8",
+  ".markdown": "text/plain; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".log": "text/plain; charset=utf-8",
+  ".json": "text/plain; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".htm": "text/html; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+};
+
+function contentDisposition(type: "inline" | "attachment", name: string): string {
+  const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}
+
 function hostName(header: string | undefined): string {
   if (!header) return "";
   const h = header.trim().toLowerCase();
@@ -40,7 +84,7 @@ function hostName(header: string | undefined): string {
   return h.split(":")[0];
 }
 
-export function createApp(config: Config, store: SessionStore): Hono {
+export function createApp(config: Config, store: SessionStore, docs: DocumentStore): Hono {
   const app = new Hono();
 
   app.use("*", async (c, next) => {
@@ -51,7 +95,8 @@ export function createApp(config: Config, store: SessionStore): Hono {
       return c.text("Read-only", 405);
     }
     await next();
-    c.header("Content-Security-Policy", CSP);
+    // Routes serving study files set their own (stricter) policy.
+    if (!c.res.headers.has("Content-Security-Policy")) c.header("Content-Security-Policy", CSP);
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
     c.header("Cross-Origin-Opener-Policy", "same-origin");
@@ -67,8 +112,30 @@ export function createApp(config: Config, store: SessionStore): Hono {
   app.get("/api/health", (c) => c.json({ ok: true }));
 
   app.get("/api/sessions", async (c) => {
-    const result = await store.scan(c.req.query("refresh") === "1");
-    return c.json(result);
+    const refresh = c.req.query("refresh") === "1";
+    const [result, list] = await Promise.all([store.scan(refresh), docs.scan(refresh).then(() => docs.list())]);
+    const documentCounts: Record<string, number> = {};
+    for (const d of list.documents) if (d.sessionId) documentCounts[d.sessionId] = (documentCounts[d.sessionId] ?? 0) + 1;
+    return c.json({ ...result, documentCounts });
+  });
+
+  app.get("/api/documents", async (c) => {
+    const [sessions, list] = await Promise.all([store.scan(), docs.list()]);
+    const byId = new Map(sessions.sessions.map((s) => [s.id, s]));
+    const documents: DocumentListItem[] = list.documents
+      .filter((d) => d.area !== "legacy" || LEGACY_LISTED.has(d.kind))
+      .map((d) => {
+        const s = d.sessionId ? byId.get(d.sessionId) : undefined;
+        return { ...d, session: s ? { title: s.title, cwd: s.cwd } : null, sessionMissing: !!d.sessionId && !s };
+      })
+      .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
+    return c.json({ documents, error: list.error } satisfies DocumentList);
+  });
+
+  app.get("/api/sessions/:id/workspace", async (c) => {
+    const id = c.req.param("id");
+    if (!isValidSessionId(id)) return c.json({ error: "invalid session id" }, 400);
+    return c.json(await docs.workspace(id));
   });
 
   app.get("/api/sessions/:id", async (c) => {
@@ -86,6 +153,34 @@ export function createApp(config: Config, store: SessionStore): Hono {
   });
 
   app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
+
+  // Study files: /files/<path relative to the study root>. Only indexed files.
+  app.get("/files/*", async (c) => {
+    let rel: string;
+    try {
+      rel = decodeURIComponent(new URL(c.req.url).pathname.slice("/files/".length));
+    } catch {
+      return c.text("Bad path", 400);
+    }
+    if (!rel || rel.includes("\0") || rel.split("/").some((seg) => seg === ".." || seg === "." || seg === "")) return c.text("Not found", 404);
+    const found = await docs.resolve(rel);
+    if (!found) return c.text("Not found", 404);
+    const { abs } = found;
+    const fileName = path.basename(abs);
+    const inlineType = INLINE_TYPES[path.extname(abs).toLowerCase()];
+    const download = c.req.query("download") === "1" || !inlineType;
+    const headers: Record<string, string> = {
+      "Cache-Control": "no-cache",
+      "Content-Security-Policy": DOC_CSP,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Type": download ? "application/octet-stream" : inlineType,
+      "Content-Disposition": contentDisposition(download ? "attachment" : "inline", fileName),
+    };
+    headers["Content-Length"] = String((await stat(abs)).size);
+    if (c.req.method === "HEAD") return new Response(null, { headers });
+    const body = Readable.toWeb(createReadStream(abs)) as ReadableStream;
+    return new Response(body, { headers });
+  });
 
   // Static SPA. Unknown paths fall back to index.html (client-side routes).
   let staticRoot: string | null = null;

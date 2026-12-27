@@ -8,7 +8,7 @@
 |---|---|
 | 1. 對話閱讀 | ✅ 完成（已在 Docker 主機啟動驗證） |
 | 2. Pi Extension（`/workspace`、`/inbox`、`/doc`、`/docs`、`/viewer`） | ✅ 已實作並在 Pi 實測，**尚未安裝到日常使用的 Pi** |
-| 3. 文件閱讀 | 未開始（`compose.yml` 已先以唯讀方式掛載 study 目錄） |
+| 3. 文件閱讀 | ✅ 已實作（更新 Viewer 需重新 `docker compose up -d --build`） |
 | 4. 長期使用（全文搜尋、收藏…） | 未開始 |
 
 Phase 1 功能：
@@ -22,7 +22,24 @@ Phase 1 功能：
 - 壓縮前的歷史照常顯示，壓縮點以標記呈現
 - 每 15 秒及切回視窗時檢查更新；停在底部會跟隨，閱讀歷史時只顯示「有新內容」
 - 深色／淺色模式
-- 深層連結：`http://localhost:3456/sessions/<session-id>`
+- 深層連結：`http://localhost:3456/sessions/<session-id>`（加 `?doc=<路徑>&view=split` 直接並排開啟文件）
+
+Phase 3 功能（文件）：
+
+- 對話頁右側**工作目錄**：列出本 Session 的「產出」（output）與「輸入」（inbox），點擊開啟、⤓ 下載；尚未建立時顯示 `/inbox`、`/doc` 提示
+- 對話頁可切換 **對話／文件／並排**；並排時兩邊各自捲動，中間分隔線可拖曳調整寬度（會記住）
+- **文件庫**（頂部「文件庫」）：跨 Session 列出所有文件，可依格式、來源（產出／輸入／未關聯）、專案篩選，搜尋檔名、主題、對話標題；可從文件直接「與來源對話並排」
+- `/current/study` 中 `sessions/` 以外的舊文件標為「未關聯」；工作目錄對應的 Session 已刪除時標為「來源對話已不存在」
+- 側欄對話列顯示工作目錄檔案數
+
+| 格式 | 顯示方式 |
+|---|---|
+| Markdown | 預覽（含目錄、相對路徑圖片與連結）、原始碼、複製全文、下載 |
+| HTML | 隔離預覽（不執行 JavaScript、不載入外部資源，只顯示靜態內容；報告內以相對路徑引用的圖片不會顯示，請用內嵌圖片）、原始碼、下載 |
+| Excel／CSV、PDF、其他 | 只提供下載 |
+| 圖片、純文字 | 直接顯示 |
+
+舊文件只掃描 `sessions/` 以外的前 3 層，略過隱藏資料夾與 `.venv`、`node_modules`、`__pycache__` 等；文件庫只列 Markdown、HTML、Excel／CSV、PDF。
 
 ## Pi Extension（Phase 2）
 
@@ -86,7 +103,7 @@ docker compose up -d --build
 
 需求：Docker Engine ≥ 26、Compose ≥ 2.26（`volume.subpath`）。容器以 `node` 使用者（uid 1000）執行；Session 檔目前權限是 `644`／目錄 `755`，可以讀取。若之後出現權限錯誤，**不要**改成掛載整個 `e2-home`，先回報再處理。
 
-`scripts/verify-deploy.sh` 檢查：兩個來源掛載不可寫、sessions 掛載內容正確、API 可用、外部 Host header 被拒絕。
+`scripts/verify-deploy.sh` 檢查：兩個來源掛載不可寫、sessions 掛載內容正確、Session 與文件 API 可用、外部 Host header 被拒絕。
 
 ## 開發
 
@@ -105,10 +122,10 @@ npm run dev          # tsx watch（3456）+ Vite（5173，proxy /api）
 
 ```text
 src/core/     Session JSONL 解析（session-parse.ts）、轉成顯示資料（session-view.ts）、工作目錄命名規則（workspace-name.ts，Viewer 與 extension 共用）
-src/server/   Hono：掃描與快取（session-store.ts）、API 與安全標頭（app.ts）
+src/server/   Hono：Session 掃描與快取（session-store.ts）、文件索引（document-store.ts）、API、檔案服務與安全標頭（app.ts）
 src/web/      React UI
 extension/    Pi extension：指令與工具（index.ts）、工作目錄（workspace.ts）、存檔（documents.ts）、xlsx 產生器（xlsx.ts）、提示文字（prompts.ts）
 tests/        合成測試資料（不可放入真實 Session）
 ```
 
-安全設計：只接受 GET/HEAD；API 只用 Session ID 查找，不接受檔案路徑；略過 symlink；Markdown 不渲染原始 HTML；嚴格 CSP（不載入外部資源）；只內嵌 png/jpeg/gif/webp 圖片。
+安全設計：只接受 GET/HEAD；Session 只用 ID 查找、文件只能讀已建立索引的檔案（拒絕 `..`、symlink 與索引外路徑）；Markdown 不渲染原始 HTML、外部圖片不載入；HTML／SVG 以 CSP `sandbox` 提供（無腳本、無同源權限，直接開啟也一樣），iframe 再加空的 `sandbox`；Excel 等一律以附件下載；嚴格 CSP；只內嵌 png/jpeg/gif/webp 圖片。

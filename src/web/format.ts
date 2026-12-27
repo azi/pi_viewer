@@ -38,3 +38,47 @@ export function projectName(cwd: string): string {
   const parts = cwd.split(/[\\/]/).filter(Boolean);
   return parts.at(-1) ?? cwd;
 }
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+const KIND_ICON: Record<string, string> = { markdown: "📄", html: "🌐", spreadsheet: "📊", image: "🖼", pdf: "📕", text: "📃", other: "📦" };
+export function kindIcon(kind: string): string {
+  return KIND_ICON[kind] ?? "📦";
+}
+
+export const AREA_LABEL: Record<string, string> = { inbox: "輸入", output: "產出", legacy: "舊文件" };
+
+/**
+ * Resolve a relative link inside a study document to a study-root path.
+ * Returns null for absolute/external URLs, or when the link leaves the study root.
+ */
+export function resolveStudyPath(baseDir: string, url: string): { path: string; suffix: string } | null {
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/|#|\?)/i.test(url)) return null;
+  const cut = url.search(/[?#]/);
+  const pathPart = cut === -1 ? url : url.slice(0, cut);
+  const suffix = cut === -1 ? "" : url.slice(cut);
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathPart);
+  } catch {
+    return null;
+  }
+  const out: string[] = baseDir ? baseDir.split("/") : [];
+  for (const seg of decoded.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") {
+      if (!out.length) return null;
+      out.pop();
+    } else out.push(seg);
+  }
+  return out.length ? { path: out.join("/"), suffix } : null;
+}
+
+export function dirOf(path: string): string {
+  const i = path.lastIndexOf("/");
+  return i === -1 ? "" : path.slice(0, i);
+}
