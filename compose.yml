@@ -1,0 +1,41 @@
+# Pi Viewer — read-only web viewer for Pi sessions.
+# Run from a Docker host that can see the e2-home volume and $MAC_OS_PROJECT
+# (see README "部署"). Open http://localhost:3456
+name: pi-viewer
+
+services:
+  pi-viewer:
+    build: .
+    image: pi-viewer:local
+    container_name: pi-viewer
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PI_VIEWER_PORT:-3456}:3456"   # local machine only
+    volumes:
+      # Pi sessions: only the sessions sub-directory of e2-home, never all of /root.
+      - type: volume
+        source: e2-home
+        target: /data/sessions
+        read_only: true
+        volume:
+          subpath: .pi/agent/sessions
+          nocopy: true
+      # Shared study folder (/current/study inside the Pi container). Used from Phase 3.
+      - type: bind
+        source: ${MAC_OS_PROJECT:?Set MAC_OS_PROJECT to the host path mounted as /current's parent}/vm/docker-dev/study
+        target: /data/study
+        read_only: true
+      # Viewer-owned data.
+      - pi-viewer-data:/data/viewer
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  e2-home:
+    external: true
+  pi-viewer-data:

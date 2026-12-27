@@ -1,1 +1,73 @@
 # pi_viewer
+
+在瀏覽器閱讀 Pi 的對話紀錄（唯讀）。完整需求見 [`SPEC.md`](SPEC.md)。
+
+## 目前進度
+
+| 階段 | 狀態 |
+|---|---|
+| 1. 對話閱讀 | ✅ 完成（已在 Docker 主機啟動驗證） |
+| 2. Pi Extension（`/workspace`、`/inbox`、`/doc`、`/docs`、`/viewer`） | 未開始 |
+| 3. 文件閱讀 | 未開始（`compose.yml` 已先以唯讀方式掛載 study 目錄） |
+| 4. 長期使用（全文搜尋、收藏…） | 未開始 |
+
+Phase 1 功能：
+
+- 依 `cwd` 分組列出所有 Session，可篩選（名稱、首句、路徑、ID）
+- 對話閱讀：Markdown、表格、程式碼高亮、複製
+- 工具呼叫預設收合，可一鍵全部展開／收合；Thinking 預設隱藏
+- 右側**問題目錄**：點擊跳到原文，捲動時自動標示目前位置
+- 對話內搜尋（`/` 聚焦、Enter／Shift+Enter 切換）；收合中的工具輸出不在搜尋範圍
+- 分支：預設顯示 Pi 會 resume 的最新分支，可切換其他分支，不混入兄弟分支
+- 壓縮前的歷史照常顯示，壓縮點以標記呈現
+- 每 15 秒及切回視窗時檢查更新；停在底部會跟隨，閱讀歷史時只顯示「有新內容」
+- 深色／淺色模式
+- 深層連結：`http://localhost:3456/sessions/<session-id>`
+
+## 部署（Docker）
+
+Viewer 需要兩個來源，都以**唯讀**掛載：
+
+| 來源 | Viewer 內路徑 |
+|---|---|
+| external volume `e2-home` 的 `.pi/agent/sessions` 子目錄（只掛這一層，不掛整個 `/root`） | `/data/sessions` |
+| `${MAC_OS_PROJECT}/vm/docker-dev/study`（即 Pi 容器的 `/current/study`） | `/data/study` |
+
+**注意：`docker compose` 要在 Docker 主機（Mac）上執行**，build context 也必須在主機上看得到。這個 repo 目前位於 `development-proj` volume（`/proj`），Mac 上直接 `cd` 不到，請先把程式碼放到主機上，例如：
+
+```sh
+# 在 Mac 上
+git clone https://github.com/azi/pi_viewer.git && cd pi_viewer   # 需先 push
+cp .env.example .env    # 填入 MAC_OS_PROJECT（與 edit/e2 compose 使用的相同）
+docker compose up -d --build
+./scripts/verify-deploy.sh
+```
+
+開啟 <http://localhost:3456>。
+
+需求：Docker Engine ≥ 26、Compose ≥ 2.26（`volume.subpath`）。容器以 `node` 使用者（uid 1000）執行；Session 檔目前權限是 `644`／目錄 `755`，可以讀取。若之後出現權限錯誤，**不要**改成掛載整個 `e2-home`，先回報再處理。
+
+`scripts/verify-deploy.sh` 檢查：兩個來源掛載不可寫、sessions 掛載內容正確、API 可用、外部 Host header 被拒絕。
+
+## 開發
+
+```sh
+npm install
+npm test             # vitest：解析器（分支、壓縮、半行、v1）、API 與安全性
+npm run typecheck
+npm run build && npm start   # http://127.0.0.1:3456，預設讀 ~/.pi/agent/sessions
+npm run dev          # tsx watch（3456）+ Vite（5173，proxy /api）
+```
+
+環境變數：`HOST`、`PORT`、`SESSIONS_DIR`、`STUDY_DIR`、`DATA_DIR`、`ALLOWED_HOSTS`（預設 `localhost,127.0.0.1,[::1]`，以 Host header 擋 DNS rebinding）。
+
+## 結構
+
+```text
+src/core/     Session JSONL 解析（session-parse.ts）、轉成顯示資料（session-view.ts）、共用型別
+src/server/   Hono：掃描與快取（session-store.ts）、API 與安全標頭（app.ts）
+src/web/      React UI
+tests/        合成測試資料（不可放入真實 Session）
+```
+
+安全設計：只接受 GET/HEAD；API 只用 Session ID 查找，不接受檔案路徑；略過 symlink；Markdown 不渲染原始 HTML；嚴格 CSP（不載入外部資源）；只內嵌 png/jpeg/gif/webp 圖片。
