@@ -246,6 +246,15 @@ const Item = memo(function Item({ item, options }: { item: DisplayItem; options:
         </section>
       );
     case "custom":
+      if (item.summary) {
+        return (
+          <section id={anchor} className="msg ext-command" data-item={item.id}>
+            <Collapsible summary={<span className="ext-summary">{item.summary}<span className="time"> {formatTime(item.timestamp)}</span></span>}>
+              {() => <pre className="tool-output">{item.text}</pre>}
+            </Collapsible>
+          </section>
+        );
+      }
       return (
         <section id={anchor} className="msg custom" data-item={item.id}>
           <Header who={item.customType} item={item} />

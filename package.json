@@ -3,9 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Read-only web viewer for Pi sessions and their study documents",
+  "description": "Pi session workspaces (/workspace, /inbox, /doc, /docs, /viewer) and a read-only web viewer for Pi sessions",
+  "keywords": [
+    "pi-package"
+  ],
   "engines": {
     "node": ">=22.12"
+  },
+  "pi": {
+    "extensions": [
+      "./extension/index.ts"
+    ]
   },
   "scripts": {
     "dev": "node --run dev:server & node --run dev:web; wait",
@@ -14,11 +22,28 @@
     "build": "vite build && tsc -p tsconfig.server.json",
     "start": "node dist/server/server/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:ext": "tsc -p tsconfig.extension.json"
   },
   "dependencies": {
     "@hono/node-server": "^2.2.0",
     "hono": "^5.0.5"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    },
+    "@earendil-works/pi-tui": {
+      "optional": true
+    },
+    "typebox": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -31,6 +56,7 @@
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
     "tsx": "^4.23.16",
+    "typebox": "^1.3.27",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

@@ -12,9 +12,9 @@ services:
     ports:
       - "127.0.0.1:${PI_VIEWER_PORT:-3456}:3456"   # local machine only
     volumes:
-      # Pi sessions: only the sessions sub-directory of e2-home, never all of /root.
+      # Pi sessions: only the sessions sub-directory of the Pi home volume, never all of /root.
       - type: volume
-        source: e2-home
+        source: pi-home
         target: /data/sessions
         read_only: true
         volume:
@@ -36,6 +36,8 @@ services:
       - ALL
 
 volumes:
-  e2-home:
+  # The volume mounted as /root in your Pi container (e2-home, e1-home, ...).
+  pi-home:
     external: true
+    name: ${PI_HOME_VOLUME:-e2-home}
   pi-viewer-data:

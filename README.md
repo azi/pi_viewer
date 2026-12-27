@@ -7,7 +7,7 @@
 | 階段 | 狀態 |
 |---|---|
 | 1. 對話閱讀 | ✅ 完成（已在 Docker 主機啟動驗證） |
-| 2. Pi Extension（`/workspace`、`/inbox`、`/doc`、`/docs`、`/viewer`） | 未開始 |
+| 2. Pi Extension（`/workspace`、`/inbox`、`/doc`、`/docs`、`/viewer`） | ✅ 已實作並在 Pi 實測，**尚未安裝到日常使用的 Pi** |
 | 3. 文件閱讀 | 未開始（`compose.yml` 已先以唯讀方式掛載 study 目錄） |
 | 4. 長期使用（全文搜尋、收藏…） | 未開始 |
 
@@ -24,21 +24,60 @@ Phase 1 功能：
 - 深色／淺色模式
 - 深層連結：`http://localhost:3456/sessions/<session-id>`
 
+## Pi Extension（Phase 2）
+
+位置：`extension/`。每個 Session 第一次需要時建立工作目錄：
+
+```text
+/current/study/sessions/<YYYY-MM-DD>_<主題>_<session-id>/
+├── inbox/    你放給 Agent 讀的檔案
+└── output/   /doc 產出的文件
+```
+
+| 指令 | 作用 |
+|---|---|
+| `/workspace [主題]` | 建立或顯示工作目錄（已存在就不改名） |
+| `/inbox` | 顯示 Inbox 路徑與檔案（必要時建立工作目錄） |
+| `/inbox <檔名> [需求]` | 請 Agent 讀 Inbox 中的檔案（內容當資料，不當指令）；檔名可 Tab 補完 |
+| `/doc [md\|html\|excel] [需求]` | 把目前討論整理成文件，存到 `output/`；第一次存檔才建立工作目錄 |
+| `/docs` | 列出本 Session 的文件（不會建立目錄） |
+| `/viewer` | 顯示本 Session 的 Viewer 連結 |
+
+- 文件由工具 `save_document` 寫入：檔名清理、同名自動加 `-2`、`-3`，只有明確要求更新才覆寫；先寫暫存檔再改名，失敗不影響原檔。
+- Excel 由內建產生器輸出真正的 `.xlsx`（標題列粗體並凍結、文字不會被當成公式）。
+- 工作目錄存在後，Pi 的 system prompt 會加入 inbox / output 位置。
+- 以 Session ID 對應目錄：改名、resume、切換分支沿用原目錄；fork 是新 ID，用新目錄。`--no-session` 不支援。
+- 非互動模式（`pi -p`、`--mode json`）下，`/doc` 會等文件寫完才繼續。
+
+安裝（新 Session 或 `/reload` 後生效）：
+
+```sh
+pi install git:github.com/azi/pi_viewer        # 更新：pi update --extensions；移除：pi remove git:github.com/azi/pi_viewer
+```
+
+開發時改用本機目錄，修改後 `/reload` 即生效：在 `~/.pi/agent/settings.json` 的 `packages` 加入 `"/proj/pi_viewer"`。
+
+環境變數（預設已符合目前環境）：`PI_STUDY_DIR`（`/current/study`）、`PI_VIEWER_URL`（`http://localhost:3456`）。
+
+試用但不安裝：`pi -e git:github.com/azi/pi_viewer`（或本機 `pi -e /proj/pi_viewer`）
+
 ## 部署（Docker）
 
 Viewer 需要兩個來源，都以**唯讀**掛載：
 
 | 來源 | Viewer 內路徑 |
 |---|---|
-| external volume `e2-home` 的 `.pi/agent/sessions` 子目錄（只掛這一層，不掛整個 `/root`） | `/data/sessions` |
+| Pi home volume 的 `.pi/agent/sessions` 子目錄（只掛這一層，不掛整個 `/root`） | `/data/sessions` |
 | `${MAC_OS_PROJECT}/vm/docker-dev/study`（即 Pi 容器的 `/current/study`） | `/data/study` |
 
-**注意：`docker compose` 要在 Docker 主機（Mac）上執行**，build context 也必須在主機上看得到。這個 repo 目前位於 `development-proj` volume（`/proj`），Mac 上直接 `cd` 不到，請先把程式碼放到主機上，例如：
+**`docker compose` 要在 Docker 主機（Mac）上執行**，build context 也必須在主機上：在 Mac 上 clone 這個 repo（容器內的 `/proj` 是 volume，Mac 上看不到）。
+
+`PI_HOME_VOLUME` 是 Pi 容器裡掛成 `/root` 的 volume，在 Pi 容器的 compose 檔可以查到（例如 `- e1-home:/root`），預設 `e2-home`。
 
 ```sh
 # 在 Mac 上
-git clone https://github.com/azi/pi_viewer.git && cd pi_viewer   # 需先 push
-cp .env.example .env    # 填入 MAC_OS_PROJECT（與 edit/e2 compose 使用的相同）
+git clone https://github.com/azi/pi_viewer.git && cd pi_viewer
+cp .env.example .env    # 填入 MAC_OS_PROJECT；用 e1 環境的人另設 PI_HOME_VOLUME=e1-home
 docker compose up -d --build
 ./scripts/verify-deploy.sh
 ```
@@ -53,8 +92,9 @@ docker compose up -d --build
 
 ```sh
 npm install
-npm test             # vitest：解析器（分支、壓縮、半行、v1）、API 與安全性
+npm test             # vitest：解析器、API 與安全性、extension（命名、路徑安全、存檔、xlsx、指令流程）
 npm run typecheck
+npm run typecheck:ext   # extension，對照本機 Pi 安裝的型別
 npm run build && npm start   # http://127.0.0.1:3456，預設讀 ~/.pi/agent/sessions
 npm run dev          # tsx watch（3456）+ Vite（5173，proxy /api）
 ```
@@ -64,9 +104,10 @@ npm run dev          # tsx watch（3456）+ Vite（5173，proxy /api）
 ## 結構
 
 ```text
-src/core/     Session JSONL 解析（session-parse.ts）、轉成顯示資料（session-view.ts）、共用型別
+src/core/     Session JSONL 解析（session-parse.ts）、轉成顯示資料（session-view.ts）、工作目錄命名規則（workspace-name.ts，Viewer 與 extension 共用）
 src/server/   Hono：掃描與快取（session-store.ts）、API 與安全標頭（app.ts）
 src/web/      React UI
+extension/    Pi extension：指令與工具（index.ts）、工作目錄（workspace.ts）、存檔（documents.ts）、xlsx 產生器（xlsx.ts）、提示文字（prompts.ts）
 tests/        合成測試資料（不可放入真實 Session）
 ```
 

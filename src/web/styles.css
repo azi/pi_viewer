@@ -129,6 +129,8 @@ a { color: var(--accent); }
 .user-text { white-space: pre-wrap; word-break: break-word; }
 .msg.bash, .msg.custom { border: 1px dashed var(--border); border-radius: var(--radius); padding: 8px 12px; }
 .bash-command { margin: 0 0 6px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; }
+.msg.ext-command { border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 var(--radius) var(--radius) 0; padding: 2px 8px; }
+.ext-summary { color: var(--text); font-weight: 500; }
 .stop-note { color: var(--error); font-size: 12px; margin-top: 6px; }
 .event { color: var(--muted); font-size: 12px; text-align: center; margin: 8px 0; }
 .marker { border-top: 1px dashed var(--border); border-bottom: 1px dashed var(--border); padding: 4px 0; color: var(--text-soft); font-size: 13px; }

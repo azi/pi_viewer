@@ -1,6 +1,6 @@
 # Pi Viewer — 產品與實作規格
 
-狀態：Phase 1（對話閱讀）已完成並在 Docker 主機驗證；Phase 2–4 未開始。進度見 `README.md`。專案目錄：`/proj/pi_viewer/`。
+狀態：Phase 1（對話閱讀）已完成並在 Docker 主機驗證；Phase 2（Pi Extension）已實作並實測，待安裝；Phase 3–4 未開始。進度見 `README.md`。專案目錄：`/proj/pi_viewer/`。
 
 ## 1. 使用目的
 
@@ -89,11 +89,11 @@ Pi 容器內的文件配置：
 
 ## 6. Docker 部署規劃
 
-現有環境依據：`/current/edit/e2/compose.yml` 的 `edit`、`yolo` 服務與 external volumes，以及容器 `/proc/self/mountinfo`。`/current/sites/nerv_by_site_code/hk/compose.yml` 中的 `development-proj:/proj` 是專案資料，**不是 Session 來源**。
+適用環境：Pi 在 Docker 容器內執行，`/root` 是一個 Docker volume（如 `e2-home`、`e1-home`），`/current` 是主機 `${MAC_OS_PROJECT}/vm/docker-dev` 的 bind mount。專案原始碼 volume 不是 Session 來源，不掛入 Viewer。
 
 | 來源 | Pi 容器內 | Viewer 容器內 | Viewer 權限 |
 |---|---|---|---|
-| external volume `e2-home` 的 `.pi/agent/sessions` 子目錄 | `/root/.pi/agent/sessions` | `/data/sessions` | 唯讀 |
+| Pi home volume（`PI_HOME_VOLUME`，預設 `e2-home`）的 `.pi/agent/sessions` 子目錄 | `/root/.pi/agent/sessions` | `/data/sessions` | 唯讀 |
 | Host `${MAC_OS_PROJECT}/vm/docker-dev/study` | `/current/study` | `/data/study` | 唯讀 |
 | 專屬 volume `pi-viewer-data` | 不掛載 | `/data/viewer` | 讀寫 |
 

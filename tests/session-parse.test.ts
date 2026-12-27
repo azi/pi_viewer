@@ -157,3 +157,18 @@ describe("display filtering", () => {
     expect(JSON.stringify(turn)).toContain("orphan output");
   });
 });
+
+describe("pi_viewer extension messages", () => {
+  it("labels /doc and /inbox messages compactly but keeps the full text", () => {
+    const entries = [
+      header(),
+      user("u1", null, "q"),
+      { type: "custom_message", id: "d1", parentId: "u1", timestamp: "2026-10-01T10:00:09Z", customType: "pi-viewer:doc", content: "[/doc] long instruction", display: true, details: { format: "xlsx", request: "比較表" } },
+      { type: "custom_message", id: "i1", parentId: "d1", timestamp: "2026-10-01T10:00:10Z", customType: "pi-viewer:inbox", content: "[/inbox] read", display: true, details: { file: "req.xlsx", request: "" } },
+      { type: "custom_message", id: "o1", parentId: "i1", timestamp: "2026-10-01T10:00:11Z", customType: "other-ext", content: "note", display: true, details: { format: "x" } },
+    ];
+    const items = buildView(parseSession(jsonl(entries))).items;
+    expect(items.map((i) => (i.kind === "custom" ? i.summary : undefined))).toEqual([undefined, "📄 /doc · xlsx · 比較表", "📥 /inbox · req.xlsx", undefined]);
+    expect(items[1].kind === "custom" && items[1].text).toBe("[/doc] long instruction");
+  });
+});

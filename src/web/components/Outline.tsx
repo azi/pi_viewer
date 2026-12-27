@@ -8,8 +8,14 @@ export function scrollToItem(id: string) {
 
 /** User questions on the current branch, with a scroll spy. */
 export function Outline({ items, scrollRef }: { items: DisplayItem[]; scrollRef: RefObject<HTMLElement | null> }) {
+  // User questions plus /doc and /inbox commands (also user-initiated).
   const questions = useMemo(
-    () => items.filter((i): i is Extract<DisplayItem, { kind: "user" }> => i.kind === "user").map((i) => ({ id: i.id, text: firstLine(i.text, 70) || "（圖片或空白訊息）" })),
+    () =>
+      items.flatMap((i) => {
+        if (i.kind === "user") return [{ id: i.id, text: firstLine(i.text, 70) || "（圖片或空白訊息）" }];
+        if (i.kind === "custom" && i.summary) return [{ id: i.id, text: i.summary }];
+        return [];
+      }),
     [items],
   );
   const [active, setActive] = useState<string | null>(null);

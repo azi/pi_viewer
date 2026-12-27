@@ -120,6 +120,17 @@ export function summarize(session: ParsedSession, fallbackUpdatedAt?: string): S
   };
 }
 
+/** Compact labels for messages sent by the pi_viewer extension (/doc, /inbox). */
+function extensionSummary(customType: string, details: unknown): string | undefined {
+  if (customType !== "pi-viewer:doc" && customType !== "pi-viewer:inbox") return undefined;
+  const d = (typeof details === "object" && details !== null ? details : {}) as Record<string, unknown>;
+  const parts = [customType === "pi-viewer:doc" ? "📄 /doc" : "📥 /inbox"];
+  for (const key of ["format", "file", "request"]) {
+    if (typeof d[key] === "string" && d[key]) parts.push(d[key] as string);
+  }
+  return parts.join(" · ");
+}
+
 function toolResultView(m: Record<string, unknown>): ToolResultView {
   const { text, truncated } = truncate(contentText(m.content), LIMITS.toolResultChars);
   return { text, truncated, isError: m.isError === true, images: contentImages(m.content) };
@@ -246,7 +257,17 @@ export function buildItems(session: ParsedSession, path: Entry[]): DisplayItem[]
       case "custom_message":
         if (entry.display === false) break;
         turn = null;
-        push({ kind: "custom", id: entry.id, timestamp: ts, customType: String(entry.customType ?? "custom"), text: contentText(entry.content) }, [entry.id]);
+        push(
+          {
+            kind: "custom",
+            id: entry.id,
+            timestamp: ts,
+            customType: String(entry.customType ?? "custom"),
+            text: contentText(entry.content),
+            summary: extensionSummary(String(entry.customType ?? ""), entry.details),
+          },
+          [entry.id],
+        );
         break;
       case "compaction":
         turn = null;

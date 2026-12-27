@@ -103,7 +103,13 @@ export type DisplayItem =
       truncated: boolean;
       exitCode: number | null;
     })
-  | (ItemBase & { kind: "custom"; customType: string; text: string })
+  | (ItemBase & {
+      kind: "custom";
+      customType: string;
+      text: string;
+      /** One-line label for known extension messages (e.g. "/doc · xlsx · 比較表"); text is then collapsed. */
+      summary?: string;
+    })
   | (ItemBase & { kind: "compaction"; summary: string; tokensBefore: number | null })
   | (ItemBase & { kind: "branchSummary"; summary: string })
   | (ItemBase & { kind: "event"; text: string });
