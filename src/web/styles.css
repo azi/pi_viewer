@@ -76,7 +76,7 @@ a { color: var(--accent); }
 /* ---------- Sidebar ---------- */
 .sidebar { border-right: 1px solid var(--border); background: var(--bg-soft); display: flex; flex-direction: column; min-height: 0; }
 .sidebar-search { padding: 10px; border-bottom: 1px solid var(--border); }
-.sidebar-search input { width: 100%; padding: 6px 10px; }
+.sidebar-search input[type="search"] { width: 100%; padding: 6px 10px; }
 .session-groups { overflow-y: auto; flex: 1; padding: 6px 0 24px; }
 .group ul { list-style: none; margin: 0; padding: 0; }
 .group-head { display: flex; align-items: center; gap: 6px; width: 100%; border: none; background: none; padding: 8px 12px 4px; cursor: pointer; text-align: left; font-weight: 600; font-size: 12px; color: var(--text-soft); text-transform: none; }
@@ -313,3 +313,10 @@ a { color: var(--accent); }
 .lib-session { color: var(--text-soft); text-decoration: none; display: inline-block; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-session:hover { color: var(--accent); }
 .unlinked { color: var(--muted); font-style: italic; }
+
+/* sidebar controls & short sessions */
+.sidebar-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.sidebar-controls .toggle { font-size: 12px; white-space: nowrap; }
+.sidebar-controls .seg button { padding: 2px 8px; }
+.session-link.short .session-title, .session-link.short .session-meta { opacity: .55; }
+.session-link.short.selected .session-title { opacity: .85; }

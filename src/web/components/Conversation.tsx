@@ -7,6 +7,8 @@ export interface ViewOptions {
   showThinking: boolean;
   /** Bumped to force all tool groups open (true) or closed (false). */
   tools: { open: boolean; version: number };
+  /** Called when the user opens/closes one tool block by hand (state becomes mixed). */
+  onToolToggle?: () => void;
 }
 
 /** <details>-like block whose body is only rendered while open. */
@@ -15,12 +17,14 @@ function Collapsible({
   className = "",
   defaultOpen = false,
   force,
+  onUserToggle,
   children,
 }: {
   summary: ReactNode;
   className?: string;
   defaultOpen?: boolean;
   force?: { open: boolean; version: number };
+  onUserToggle?: () => void;
   children: () => ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -29,7 +33,15 @@ function Collapsible({
   }, [force?.version]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={`collapsible ${open ? "open" : ""} ${className}`}>
-      <button type="button" className="collapsible-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button
+        type="button"
+        className="collapsible-head"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((o) => !o);
+          onUserToggle?.();
+        }}
+      >
         <span className="chevron" aria-hidden>
           ▸
         </span>
@@ -138,6 +150,7 @@ function ToolGroup({ calls, options }: { calls: ToolCall[]; options: ViewOptions
     <Collapsible
       className="tool-group"
       force={options.tools}
+      onUserToggle={options.onToolToggle}
       summary={
         <>
           <span>
@@ -234,7 +247,7 @@ const Item = memo(function Item({ item, options }: { item: DisplayItem; options:
           <Header who="Shell" item={item} extra={item.exitCode !== null && item.exitCode !== 0 ? <span className="tool-flag">exit {item.exitCode}</span> : null} />
           <pre className="bash-command">$ {item.command}</pre>
           {item.output && (
-            <Collapsible summary={<span>輸出</span>} force={options.tools}>
+            <Collapsible summary={<span>輸出</span>} force={options.tools} onUserToggle={options.onToolToggle}>
               {() => (
                 <>
                   <pre className="tool-output">{item.output}</pre>

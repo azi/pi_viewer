@@ -155,6 +155,14 @@ export function App() {
   const [hasNew, setHasNew] = useState(false);
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<ViewOptions>({ showThinking: false, tools: { open: false, version: 0 } });
+  /** What the tool blocks look like now; "mixed" after a manual toggle. Starts collapsed (the default). */
+  const [toolsMode, setToolsMode] = useState<"expanded" | "collapsed" | "mixed">("collapsed");
+  const onToolToggle = useCallback(() => setToolsMode("mixed"), []);
+  const viewOptions = useMemo<ViewOptions>(() => ({ ...options, onToolToggle }), [options, onToolToggle]);
+  const setAllTools = (open: boolean) => {
+    setOptions((o) => ({ ...o, tools: { open, version: o.tools.version + 1 } }));
+    setToolsMode(open ? "expanded" : "collapsed");
+  };
   const [refreshKey, setRefreshKey] = useState(0);
   const [workspace, setWorkspace] = useState<WorkspaceView | null>(null);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
@@ -226,9 +234,11 @@ export function App() {
   useEffect(() => {
     setHasNew(false);
     savedScroll.current = null;
+    // A newly opened conversation follows the last bulk choice, so it is uniform again.
+    setToolsMode((m) => (m === "mixed" ? (options.tools.version > 0 && options.tools.open ? "expanded" : "collapsed") : m));
     if (sessionId) void loadView(sessionId, leaf, "bottom");
     else setView(null);
-  }, [sessionId, leaf, loadView]);
+  }, [sessionId, leaf, loadView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Workspace of the open session.
   useEffect(() => {
@@ -547,12 +557,14 @@ export function App() {
                       <input type="checkbox" checked={options.showThinking} onChange={(e) => setOptions((o) => ({ ...o, showThinking: e.target.checked }))} />
                       顯示思考
                     </label>
-                    <button type="button" className="text-btn" onClick={() => setOptions((o) => ({ ...o, tools: { open: true, version: o.tools.version + 1 } }))}>
-                      展開工具
-                    </button>
-                    <button type="button" className="text-btn" onClick={() => setOptions((o) => ({ ...o, tools: { open: false, version: o.tools.version + 1 } }))}>
-                      收合工具
-                    </button>
+                    <div className="seg" role="group" aria-label="工具呼叫" title={toolsMode === "mixed" ? "部分工具已手動展開或收合" : undefined}>
+                      <button type="button" className={toolsMode === "expanded" ? "on" : ""} aria-pressed={toolsMode === "expanded"} onClick={() => setAllTools(true)}>
+                        展開工具
+                      </button>
+                      <button type="button" className={toolsMode === "collapsed" ? "on" : ""} aria-pressed={toolsMode === "collapsed"} onClick={() => setAllTools(false)}>
+                        收合工具
+                      </button>
+                    </div>
                   </div>
                 )}
                 {(view.warnings.skippedLines > 0 || view.warnings.unterminatedTail) && (
@@ -567,7 +579,7 @@ export function App() {
                 <div className="conv-pane" hidden={!convVisible} style={route.pane === "split" ? { flexBasis: `${split.pct}%` } : undefined}>
                   <div className="scroll" ref={scrollRef} onScroll={onScroll}>
                     <div className="conversation" ref={contentRef} aria-busy={loading}>
-                      <Conversation items={view.items} options={options} />
+                      <Conversation items={view.items} options={viewOptions} />
                     </div>
                   </div>
                   {convVisible && (!atBottom || hasNew) && (

@@ -1,6 +1,6 @@
 # Pi Viewer — 產品與實作規格
 
-狀態：Phase 1（對話閱讀）已完成並在 Docker 主機驗證；Phase 2（Pi Extension）已完成並安裝；Phase 3（文件閱讀）已實作；Phase 4 未開始。進度見 `README.md`。專案目錄：`/proj/pi_viewer/`。
+狀態：Phase 1（對話閱讀）已完成並在 Docker 主機驗證；Phase 2（Pi Extension）已完成並安裝；Phase 3（文件閱讀）已完成；Phase 4 列為待辦（README「Phase 4 待辦」）。進度見 `README.md`。專案目錄：`/proj/pi_viewer/`。
 
 ## 1. 使用目的
 
@@ -66,7 +66,7 @@ Pi 容器內的文件配置：
 └──────────────────┴──────────────────────────────────┴─────────────────┘
 ```
 
-- **Sessions**：依 header 的 `cwd` 分組，最近更新優先。顯示 Session 名稱，無名稱則用第一則使用者問題。支援篩選、對話內搜尋、跳至最新訊息。
+- **Sessions**：依 header 的 `cwd` 分組，最近更新優先。顯示 Session 名稱，無名稱則用第一則使用者問題。支援篩選、對話內搜尋、跳至最新訊息。簡短對話（使用者訊息 ≤ 3、未命名、無產出文件）預設收起，可一鍵顯示；資料夾可一鍵全部展開／收合。Viewer 不提供刪除，刪除請在 Pi `/resume` 中進行。
 - **Conversation**：顯示使用者與助理訊息、時間、Markdown、表格、程式碼高亮及複製。工具呼叫與結果預設收合，Thinking 預設隱藏。Outline 直接擷取本分支的使用者問題，點擊定位原文，不需 AI 摘要。
 - **Workspace**：分列 Inbox 和 Output，顯示數量、檔名與下載入口。無目錄時顯示 `/inbox`、`/doc` 使用提示，Viewer 不代為建立。
 - **Documents**：跨 Session 瀏覽文件，可依專案、日期、格式、來源分類篩選及檔名搜尋，從文件回到來源對話。舊文件及失去來源的文件標為未關聯。
