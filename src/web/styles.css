@@ -129,7 +129,12 @@ body.resizing iframe { pointer-events: none; }
 .model { color: var(--muted); font-family: var(--mono); font-size: 11px; }
 .time { color: var(--muted); margin-left: auto; font-size: 11px; }
 .msg-head .copy-btn { opacity: 0; }
-.msg:hover .msg-head .copy-btn { opacity: 1; }
+.msg:hover .msg-head .copy-btn, .msg-head:focus-within .copy-btn { opacity: 1; }
+.msg-head { flex-wrap: wrap; }
+.linked-item { animation: linked-item 2.5s ease-out; }
+@keyframes linked-item {
+  0%, 65% { background-color: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+}
 .label-badge { background: var(--accent-soft); color: var(--accent); border-radius: 4px; padding: 0 6px; font-size: 11px; }
 
 .msg.user { background: var(--user-bg); border-radius: var(--radius); padding: 10px 14px; }

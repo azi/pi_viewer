@@ -143,8 +143,10 @@ export function createApp(config: Config, store: SessionStore, docs: DocumentSto
     if (!isValidSessionId(id)) return c.json({ error: "invalid session id" }, 400);
     const leaf = c.req.query("leaf") ?? null;
     if (leaf !== null && !/^[A-Za-z0-9._-]{1,128}$/.test(leaf)) return c.json({ error: "invalid leaf" }, 400);
+    const item = c.req.query("item") ?? null;
+    if (item !== null && !/^[A-Za-z0-9._-]{1,128}$/.test(item)) return c.json({ error: "invalid item" }, 400);
     try {
-      const view = await store.view(id, leaf);
+      const view = await store.view(id, leaf, item);
       return view ? c.json(view) : c.json({ error: "session not found" }, 404);
     } catch (err) {
       console.error(`view ${id} failed:`, err);

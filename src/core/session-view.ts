@@ -148,7 +148,7 @@ function prettyArgs(args: unknown): { args: string; argsTruncated: boolean } {
 }
 
 /** Convert a root-to-leaf path into display items. */
-export function buildItems(session: ParsedSession, path: Entry[]): DisplayItem[] {
+export function buildItems(session: ParsedSession, path: Entry[], target?: SessionView["target"]): DisplayItem[] {
   const labels = labelsByTarget(session);
   const items: DisplayItem[] = [];
   let turn: Extract<DisplayItem, { kind: "assistant" }> | null = null;
@@ -156,6 +156,7 @@ export function buildItems(session: ParsedSession, path: Entry[]): DisplayItem[]
   const push = (item: DisplayItem, sourceIds: string[]) => {
     const found = sourceIds.map((id) => labels.get(id)).filter((l): l is string => !!l);
     if (found.length) item.labels = [...(item.labels ?? []), ...found];
+    if (target && sourceIds.includes(target.entryId)) target.itemId = item.id;
     items.push(item);
   };
   const addLabel = (item: DisplayItem, entryId: string) => {
@@ -175,6 +176,7 @@ export function buildItems(session: ParsedSession, path: Entry[]): DisplayItem[]
           push(turn, [entry.id]);
         } else {
           addLabel(turn, entry.id);
+          if (target?.entryId === entry.id) target.itemId = turn.id;
         }
         if (typeof m.model === "string") turn.model = m.model;
         for (const b of asBlocks(m.content)) {
@@ -198,6 +200,7 @@ export function buildItems(session: ParsedSession, path: Entry[]): DisplayItem[]
         continue;
       }
       if (role === "toolResult") {
+        if (target?.entryId === entry.id && turn) target.itemId = turn.id;
         const result = toolResultView(m);
         const call = turn?.blocks.find(
           (b): b is Extract<AssistantBlock, { type: "toolCall" }> =>
@@ -307,9 +310,31 @@ function branchInfo(session: ParsedSession, leaf: Entry, latestId: string | null
   return { leafId: leaf.id, timestamp: timestampOf(leaf), preview: preview || "(no user message)", isLatest: leaf.id === latestId };
 }
 
-export function buildView(session: ParsedSession, requestedLeaf?: string | null, fallbackUpdatedAt?: string): SessionView {
+// Follow parent links once per entry, even with many branches or damaged cycles.
+function newestContainingLeaf(session: ParsedSession, id: string): string | null {
+  if (!session.byId.has(id)) return null;
+  const seen = new Set<string>();
+  for (const leaf of leafEntries(session)) {
+    let entry: Entry | undefined = leaf;
+    while (entry && !seen.has(entry.id)) {
+      if (entry.id === id) return leaf.id;
+      seen.add(entry.id);
+      entry = entry.parentId ? session.byId.get(entry.parentId) : undefined;
+    }
+  }
+  return null;
+}
+
+export function buildView(session: ParsedSession, requestedLeaf?: string | null, fallbackUpdatedAt?: string, item?: string | null): SessionView {
   const latest = defaultLeafId(session);
-  const leafId = requestedLeaf && session.byId.has(requestedLeaf) ? requestedLeaf : latest;
+  const preferred = requestedLeaf && session.byId.has(requestedLeaf) ? requestedLeaf : latest;
+  let leafId = preferred;
+  let path = pathToLeaf(session, preferred);
+  if (item && !path.some((e) => e.id === item)) {
+    leafId = newestContainingLeaf(session, item) ?? preferred;
+    path = pathToLeaf(session, leafId);
+  }
+  const target = item ? { entryId: item, itemId: null, switchedBranch: leafId !== preferred } : undefined;
   const leaves = leafEntries(session).slice(0, LIMITS.maxBranches);
   if (leafId && !leaves.some((l) => l.id === leafId)) {
     const requested = session.byId.get(leafId);
@@ -319,7 +344,8 @@ export function buildView(session: ParsedSession, requestedLeaf?: string | null,
     summary: summarize(session, fallbackUpdatedAt),
     leafId,
     branches: leaves.map((l) => branchInfo(session, l, latest)),
-    items: buildItems(session, pathToLeaf(session, leafId)),
+    items: buildItems(session, path, target),
+    target,
     warnings: session.warnings,
   };
 }

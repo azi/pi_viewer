@@ -57,6 +57,8 @@ describe("session API", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { items: unknown[]; branches: unknown[] };
     expect(body.branches).toHaveLength(2);
+    const linked = await get(`/api/sessions/${SESSION_ID}?item=u2`);
+    expect(await linked.json()).toMatchObject({ leafId: "a2", target: { itemId: "u2", switchedBranch: true } });
     expect(res.headers.get("cache-control")).toBe("no-store");
   });
 
@@ -64,6 +66,7 @@ describe("session API", () => {
     expect((await get("/api/sessions/..%2F..%2Fsecret")).status).toBe(400);
     expect((await get(`/api/sessions/${OUTSIDE_ID}`)).status).toBe(404);
     expect((await get(`/api/sessions/${SESSION_ID}?leaf=../x`)).status).toBe(400);
+    expect((await get(`/api/sessions/${SESSION_ID}?item=../x`)).status).toBe(400);
   });
 });
 

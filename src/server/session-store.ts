@@ -166,9 +166,9 @@ export class SessionStore {
     return { session, record };
   }
 
-  async view(id: string, leaf?: string | null): Promise<SessionView | null> {
+  async view(id: string, leaf?: string | null, item?: string | null): Promise<SessionView | null> {
     const loaded = await this.load(id);
     if (!loaded) return null;
-    return buildView(loaded.session, leaf, new Date(loaded.record.mtimeMs).toISOString());
+    return buildView(loaded.session, leaf, new Date(loaded.record.mtimeMs).toISOString(), item);
   }
 }

@@ -5,6 +5,7 @@ import { CopyButton, Markdown } from "./Markdown";
 
 export interface ViewOptions {
   showThinking: boolean;
+  itemUrl?: (id: string) => string;
   /** Bumped to force all tool groups open (true) or closed (false). */
   tools: { open: boolean; version: number };
   /** Called when the user opens/closes one tool block by hand (state becomes mixed). */
@@ -208,11 +209,12 @@ function Header({ who, item, extra }: { who: string; item: DisplayItem; extra?: 
 
 const Item = memo(function Item({ item, options }: { item: DisplayItem; options: ViewOptions }) {
   const anchor = `item-${item.id}`;
+  const link = options.itemUrl && <CopyButton text={options.itemUrl(item.id)} label="複製連結" />;
   switch (item.kind) {
     case "user":
       return (
         <section id={anchor} className="msg user" data-item={item.id}>
-          <Header who="You" item={item} extra={<CopyButton text={item.text} />} />
+          <Header who="You" item={item} extra={<><CopyButton text={item.text} />{link}</>} />
           <div className="user-text">{item.text}</div>
           <Images images={item.images} />
         </section>
@@ -228,6 +230,7 @@ const Item = memo(function Item({ item, options }: { item: DisplayItem; options:
               <>
                 {item.model && <span className="model">{item.model}</span>}
                 {text && <CopyButton text={text} />}
+                {link}
               </>
             }
           />

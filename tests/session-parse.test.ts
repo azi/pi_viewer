@@ -58,6 +58,24 @@ describe("buildView branches", () => {
     expect(view.leafId).toBe("l1");
   });
 
+  it("retains the selected branch and following messages for a shared target", () => {
+    const view = buildView(session, "a2", undefined, "u1");
+    expect(view.target).toEqual({ entryId: "u1", itemId: "u1", switchedBranch: false });
+    expect(view.items.at(-1)?.id).toBe("a2");
+  });
+
+  it.each(["a3", "r3", "a4"])("locates folded entry %s on its own branch", (id) => {
+    const view = buildView(session, "a2", undefined, id);
+    expect(view.leafId).toBe("l1");
+    expect(view.target).toEqual({ entryId: id, itemId: "a3", switchedBranch: true });
+  });
+
+  it.each(["missing", "m0"])("does not substitute a different message for %s", (id) => {
+    const view = buildView(session, "a2", undefined, id);
+    expect(view.target?.itemId).toBeNull();
+    expect(view.leafId).toBe("a2");
+  });
+
   it("can show another branch by leaf id", () => {
     const view = buildView(session, "a2");
     expect(userTexts(view)).toEqual(["First question", "Abandoned branch question"]);

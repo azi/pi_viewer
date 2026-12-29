@@ -28,8 +28,11 @@ export function fetchSessions(refresh = false): Promise<SessionList> {
   return getJson(`/api/sessions${refresh ? "?refresh=1" : ""}`);
 }
 
-export function fetchSession(id: string, leaf?: string | null): Promise<SessionView> {
-  const q = leaf ? `?leaf=${encodeURIComponent(leaf)}` : "";
+export function fetchSession(id: string, leaf?: string | null, item?: string | null): Promise<SessionView> {
+  const params = new URLSearchParams();
+  if (leaf) params.set("leaf", leaf);
+  if (item) params.set("item", item);
+  const q = params.size ? `?${params}` : "";
   return getJson(`/api/sessions/${encodeURIComponent(id)}${q}`);
 }
 

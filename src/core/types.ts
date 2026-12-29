@@ -127,6 +127,8 @@ export interface SessionView {
   summary: SessionSummary;
   leafId: string | null;
   branches: BranchInfo[];
+  /** Original entry may be folded into a single assistant turn. */
+  target?: { entryId: string; itemId: string | null; switchedBranch: boolean };
   items: DisplayItem[];
   warnings: ParseWarnings;
 }

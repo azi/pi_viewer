@@ -20,6 +20,7 @@ interface Route {
   page: "home" | "session" | "library" | "document";
   sessionId: string | null;
   leaf: string | null;
+  item?: string | null;
   /** Study path of the open document. */
   doc: string | null;
   pane: Pane;
@@ -43,7 +44,7 @@ function readRoute(): Route {
   if (session) {
     const doc = q.get("doc");
     const pane = q.get("view");
-    return { page: "session", sessionId: decodeURIComponent(session[1]), leaf: q.get("leaf"), doc, pane: doc ? (pane === "split" ? "split" : "doc") : "conv" };
+    return { page: "session", sessionId: decodeURIComponent(session[1]), leaf: q.get("leaf"), item: q.get("item"), doc, pane: doc ? (pane === "split" ? "split" : "doc") : "conv" };
   }
   if (/^\/documents\/?$/.test(location.pathname)) return { ...HOME, page: "library" };
   const doc = /^\/documents\/(.+)$/.exec(location.pathname);
@@ -63,6 +64,7 @@ function routeUrl(r: Route): string {
     case "session": {
       const q = new URLSearchParams();
       if (r.leaf) q.set("leaf", r.leaf);
+      if (r.item) q.set("item", r.item);
       if (r.doc && r.pane !== "conv") {
         q.set("doc", r.doc);
         if (r.pane === "split") q.set("view", "split");
@@ -97,20 +99,27 @@ const NEAR_BOTTOM_PX = 120;
 const SPLIT_KEY = "pi-viewer-split";
 
 /**
- * Scroll to the end and keep re-applying until the height settles: items use
+ * Keep the destination aligned until the height settles: items use
  * `content-visibility: auto`, so real heights replace estimates as they render.
  */
-function stickToBottom(el: HTMLElement) {
+function alignScroll(el: HTMLElement, target?: HTMLElement | null) {
+  let frame = 0;
+  if (target) {
+    target.classList.add("linked-item");
+    target.addEventListener("animationend", () => target.classList.remove("linked-item"), { once: true });
+  }
   let lastHeight = -1;
   let stable = 0;
   let frames = 0;
   const step = () => {
-    el.scrollTop = el.scrollHeight;
+    if (target) target.scrollIntoView({ block: "start" });
+    else el.scrollTop = el.scrollHeight;
     stable = el.scrollHeight === lastHeight ? stable + 1 : 0;
     lastHeight = el.scrollHeight;
-    if (stable < 3 && ++frames < 60) requestAnimationFrame(step);
+    if (stable < 3 && ++frames < 60) frame = requestAnimationFrame(step);
   };
   step();
+  return () => cancelAnimationFrame(frame);
 }
 
 function useSplitWidth() {
@@ -159,7 +168,12 @@ export function App() {
   /** What the tool blocks look like now; "mixed" after a manual toggle. Starts collapsed (the default). */
   const [toolsMode, setToolsMode] = useState<"expanded" | "collapsed" | "mixed">("collapsed");
   const onToolToggle = useCallback(() => setToolsMode("mixed"), []);
-  const viewOptions = useMemo<ViewOptions>(() => ({ ...options, onToolToggle }), [options, onToolToggle]);
+  const linkSession = view?.summary.id;
+  const linkLeaf = view?.branches.find((b) => b.leafId === view.leafId && !b.isLatest)?.leafId ?? null;
+  const viewOptions = useMemo<ViewOptions>(() => ({
+    ...options, onToolToggle,
+    itemUrl: (item) => location.origin + routeUrl({ ...HOME, page: "session", sessionId: linkSession ?? null, leaf: linkLeaf, item }),
+  }), [options, onToolToggle, linkSession, linkLeaf]);
   const setAllTools = (open: boolean) => {
     setOptions((o) => ({ ...o, tools: { open, version: o.tools.version + 1 } }));
     setToolsMode(open ? "expanded" : "collapsed");
@@ -176,12 +190,12 @@ export function App() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  /** After a view loads: "bottom" for a fresh open, "keep" for a background refresh. */
-  const pendingScroll = useRef<"bottom" | "keep" | null>(null);
+  const requestId = useRef(0);
+  const pendingScroll = useRef<"initial" | "bottom" | "keep" | null>(null);
   const loadedUpdatedAt = useRef<string | null>(null);
   /** Conversation scroll position, restored when returning from the document pane. */
   const savedScroll = useRef<number | null>(null);
-  const needsBottom = useRef(false);
+  const item = route.item ?? null;
 
   const convVisible = route.page === "session" && route.pane !== "doc";
 
@@ -208,23 +222,25 @@ export function App() {
     }
   }, []);
 
-  const loadView = useCallback(async (sessionId: string, leaf: string | null, mode: "bottom" | "keep") => {
-    if (mode === "bottom") setLoading(true);
+  const loadView = useCallback(async (sessionId: string, leaf: string | null, mode: "initial" | "bottom" | "keep") => {
+    const request = ++requestId.current;
+    if (mode === "initial") setLoading(true);
     try {
-      const data = await fetchSession(sessionId, leaf);
+      const data = await fetchSession(sessionId, leaf, item);
+      if (request !== requestId.current) return;
       pendingScroll.current = mode;
       loadedUpdatedAt.current = data.summary.updatedAt;
       setView(data);
       setViewError(null);
     } catch (err) {
-      if (mode === "bottom") {
+      if (request === requestId.current && mode === "initial") {
         setView(null);
         setViewError((err as Error).message);
       }
     } finally {
-      setLoading(false);
+      if (request === requestId.current) setLoading(false);
     }
-  }, []);
+  }, [item]);
 
   useEffect(() => {
     void loadList();
@@ -238,8 +254,11 @@ export function App() {
     savedScroll.current = null;
     // A newly opened conversation follows the last bulk choice, so it is uniform again.
     setToolsMode((m) => (m === "mixed" ? (options.tools.version > 0 && options.tools.open ? "expanded" : "collapsed") : m));
-    if (sessionId) void loadView(sessionId, leaf, "bottom");
+    loadedUpdatedAt.current = null;
+    pendingScroll.current = null;
+    if (sessionId) void loadView(sessionId, leaf, "initial");
     else setView(null);
+    return () => { requestId.current++; };
   }, [sessionId, leaf, loadView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Workspace of the open session.
@@ -292,23 +311,25 @@ export function App() {
   // Background refresh: poll while visible; reload the open session when it changed.
   // Following the bottom is kept; reading position is not lost.
   useEffect(() => {
+    let cancelled = false;
     const tick = async () => {
       if (document.visibilityState !== "visible") return;
       setRefreshKey((k) => k + 1);
       const data = await loadList();
-      if (!data || !sessionId) return;
+      if (cancelled || !data || !sessionId) return;
       const s = data.sessions.find((x) => x.id === sessionId);
       if (s && loadedUpdatedAt.current && s.updatedAt !== loadedUpdatedAt.current && !leaf) {
         const el = scrollRef.current;
-        const following = convVisible && !!el && el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
+        const following = !item && convVisible && !!el && el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
         await loadView(sessionId, leaf, following ? "bottom" : "keep");
-        if (!following) setHasNew(true);
+        if (!cancelled && !following) setHasNew(true);
       }
     };
     const timer = setInterval(tick, POLL_MS);
     const onFocus = () => void tick();
     window.addEventListener("focus", onFocus);
     return () => {
+      cancelled = true;
       clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
@@ -316,25 +337,15 @@ export function App() {
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (!pendingScroll.current) return;
-    if (pendingScroll.current === "bottom") {
-      if (el && convVisible) stickToBottom(el);
-      else needsBottom.current = true; // apply once the conversation is shown
-    }
+    if (!el || !convVisible) return;
+    const mode = pendingScroll.current;
     pendingScroll.current = null;
-  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Restore the conversation position when it becomes visible again.
-  useLayoutEffect(() => {
-    const el = scrollRef.current;
-    if (!convVisible || !el) return;
-    if (needsBottom.current) {
-      needsBottom.current = false;
-      stickToBottom(el);
-    } else if (savedScroll.current !== null) {
-      el.scrollTop = savedScroll.current;
+    if (mode === "initial" || mode === "bottom") {
+      const id = mode === "initial" && view?.target?.itemId;
+      return alignScroll(el, id ? document.getElementById(`item-${id}`) : null);
     }
-  }, [convVisible]);
+    if (!mode && savedScroll.current !== null) el.scrollTop = savedScroll.current;
+  }, [view, convVisible]);
 
   const onScroll = () => {
     const el = scrollRef.current;
@@ -347,7 +358,7 @@ export function App() {
 
   const jumpToLatest = () => {
     const el = scrollRef.current;
-    if (el) stickToBottom(el);
+    if (el) alignScroll(el);
     setHasNew(false);
   };
 
@@ -514,7 +525,7 @@ export function App() {
                       value={view.leafId ?? ""}
                       onChange={(e) => {
                         const b = view.branches.find((x) => x.leafId === e.target.value);
-                        navigate({ ...route, leaf: b?.isLatest ? null : e.target.value });
+                        navigate({ ...route, item: null, leaf: b?.isLatest ? null : e.target.value });
                       }}
                       title="切換分支"
                     >
@@ -591,6 +602,11 @@ export function App() {
                         收合工具
                       </button>
                     </div>
+                  </div>
+                )}
+                {convVisible && view.target && (!view.target.itemId || view.target.switchedBranch) && (
+                  <div className="banner warn small" role="status">
+                    {!view.target.itemId ? "找不到指定訊息，原文可能已移除或無法顯示。" : "原文位於其他分支，已切換至包含該訊息的分支。"}
                   </div>
                 )}
                 {(view.warnings.skippedLines > 0 || view.warnings.unterminatedTail) && (
