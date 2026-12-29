@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import type { DocumentInfo, DocumentListItem, SessionView, WorkspaceView } from "../core/types";
 import { fetchDocuments, fetchSession, fetchSessions, fetchWorkspace, type SessionList } from "./api";
 import { Conversation, type ViewOptions } from "./components/Conversation";
@@ -9,6 +9,7 @@ import { SessionSidebar } from "./components/SessionSidebar";
 import { useTextSearch } from "./components/useTextSearch";
 import { WorkspacePanel } from "./components/WorkspacePanel";
 import { formatDateTime, formatRelative } from "./format";
+import { PANEL_MAX, PANEL_MIN, usePanelWidths, type Side } from "./usePanelWidths";
 
 const POLL_MS = 15_000;
 
@@ -171,6 +172,7 @@ export function App() {
   const { theme, toggle: toggleTheme } = useTheme();
   const split = useSplitWidth();
 
+  const layoutRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -393,6 +395,24 @@ export function App() {
   );
 
   const hasRightPanel = route.page === "session";
+  const panels = usePanelWidths(layoutRef, hasRightPanel);
+  const handle = (side: Side) => (
+    <div
+      className={`panel-handle ${side}`}
+      style={side === "left" ? { left: panels.widths.left - 4 } : { right: panels.widths.right - 4 }}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={side === "left" ? "調整左側欄寬度" : "調整右側欄寬度"}
+      aria-valuenow={panels.widths[side]}
+      aria-valuemin={PANEL_MIN}
+      aria-valuemax={PANEL_MAX}
+      tabIndex={0}
+      title="拖曳調整寬度，雙擊恢復預設"
+      onPointerDown={panels.startDrag(side)}
+      onDoubleClick={() => panels.reset(side)}
+      onKeyDown={panels.onKey(side)}
+    />
+  );
 
   return (
     <div className="app">
@@ -430,7 +450,13 @@ export function App() {
         </button>
       </header>
 
-      <div className={`layout ${hasRightPanel ? "" : "no-right"}`}>
+      <div
+        ref={layoutRef}
+        className={`layout ${hasRightPanel ? "" : "no-right"}`}
+        style={{ "--left-w": `${panels.widths.left}px`, "--right-w": `${panels.widths.right}px` } as CSSProperties}
+      >
+        {handle("left")}
+        {hasRightPanel && handle("right")}
         <SessionSidebar
           sessions={sessions}
           documentCounts={list?.documentCounts ?? {}}
