@@ -10,7 +10,8 @@
 import { lstat, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { INBOX_SUBDIR, OUTPUT_SUBDIR, parseWorkspaceDirName, SESSIONS_SUBDIR } from "../core/workspace-name.js";
-import type { DocArea, DocKind, DocumentInfo, WorkspaceView } from "../core/types.js";
+import { readStatus, readLog } from "./progress.js";
+import type { DocArea, DocKind, DocumentInfo, ProgressSnapshot, WorkspaceView } from "../core/types.js";
 
 const RESCAN_MS = 1500;
 const MAX_FILES = 5000;
@@ -50,12 +51,13 @@ function skipDir(name: string): boolean {
 }
 
 interface Index {
+  progress: Map<string, { name: string; snapshot: ProgressSnapshot }>;
   byPath: Map<string, DocumentInfo>;
   error?: string;
 }
 
 export class DocumentStore {
-  private index: Index = { byPath: new Map() };
+  private index: Index = { byPath: new Map(), progress: new Map() };
   private lastScan = 0;
   private scanning: Promise<Index> | null = null;
   private rootReal: string | null = null;
@@ -72,6 +74,8 @@ export class DocumentStore {
 
   private async doScan(): Promise<Index> {
     const byPath = new Map<string, DocumentInfo>();
+    const progress: Index["progress"] = new Map();
+    const seen = new Set<string>();
     let error: string | undefined;
     try {
       const root = await realpath(this.root);
@@ -116,6 +120,13 @@ export class DocumentStore {
         if (!ws.isDirectory()) continue;
         const parsed = parseWorkspaceDirName(ws.name);
         if (!parsed) continue;
+        const id = parsed.sessionId;
+        if (seen.has(id)) progress.delete(id); // ambiguous workspace
+        else {
+          seen.add(id);
+          const snapshot = await readStatus(root, ws.name, id);
+          if (snapshot) progress.set(id, { name: ws.name, snapshot });
+        }
         for (const area of [INBOX_SUBDIR, OUTPUT_SUBDIR] as const) {
           await walk(path.join(sessionsDir, ws.name, area), WORKSPACE_DEPTH, (abs, name) =>
             add(abs, { name, area: area as DocArea, sessionId: parsed.sessionId, workspace: ws.name, topic: parsed.topic }),
@@ -128,7 +139,7 @@ export class DocumentStore {
     } catch (err) {
       error = `Cannot read study directory: ${(err as Error).message}`;
     }
-    this.index = { byPath, error };
+    this.index = { byPath, error, progress };
     this.lastScan = Date.now();
     return this.index;
   }
@@ -136,6 +147,12 @@ export class DocumentStore {
   async list(): Promise<{ documents: DocumentInfo[]; error?: string }> {
     const index = await this.scan();
     return { documents: [...index.byPath.values()], error: index.error };
+  }
+
+  async progress(id: string) {
+    const found = (await this.scan()).progress.get(id);
+    if (!found || !this.rootReal) return undefined;
+    return { ...found.snapshot, log: await readLog(this.rootReal, found.name) };
   }
 
   async workspace(sessionId: string): Promise<WorkspaceView> {

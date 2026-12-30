@@ -22,6 +22,7 @@ import type {
   ImagePart,
   SessionSummary,
   SessionView,
+  ProgressView,
   ToolResultView,
 } from "./types.js";
 
@@ -310,6 +311,14 @@ function branchInfo(session: ParsedSession, leaf: Entry, latestId: string | null
   return { leafId: leaf.id, timestamp: timestampOf(leaf), preview: preview || "(no user message)", isLatest: leaf.id === latestId };
 }
 
+function progressAge(session: ParsedSession, path: Entry[], source: Pick<ProgressView, "branch" | "entryId">): ProgressView["freshness"] {
+  if (!session.byId.has(source.branch) || !session.byId.has(source.entryId)) return "unknown";
+  const i = path.findIndex(e => e.id === source.branch);
+  if (i < 0) return "other-branch";
+  if (!path.slice(0, i + 1).some(e => e.id === source.entryId)) return "unknown";
+  return path.slice(i + 1).filter(e => messageOf(e)?.role === "user").length;
+}
+
 // Follow parent links once per entry, even with many branches or damaged cycles.
 function newestContainingLeaf(session: ParsedSession, id: string): string | null {
   if (!session.byId.has(id)) return null;
@@ -325,7 +334,7 @@ function newestContainingLeaf(session: ParsedSession, id: string): string | null
   return null;
 }
 
-export function buildView(session: ParsedSession, requestedLeaf?: string | null, fallbackUpdatedAt?: string, item?: string | null): SessionView {
+export function buildView(session: ParsedSession, requestedLeaf?: string | null, fallbackUpdatedAt?: string, item?: string | null, progress?: Omit<ProgressView, "freshness">): SessionView {
   const latest = defaultLeafId(session);
   const preferred = requestedLeaf && session.byId.has(requestedLeaf) ? requestedLeaf : latest;
   let leafId = preferred;
@@ -342,6 +351,7 @@ export function buildView(session: ParsedSession, requestedLeaf?: string | null,
   }
   return {
     summary: summarize(session, fallbackUpdatedAt),
+    progress: progress && { ...progress, freshness: progressAge(session, path, progress) },
     leafId,
     branches: leaves.map((l) => branchInfo(session, l, latest)),
     items: buildItems(session, path, target),

@@ -11,7 +11,7 @@ import type { SessionSummary } from "../core/types";
 export const SHORT_MAX_USER_MESSAGES = 3;
 
 export function isShortSession(s: SessionSummary, documentCount: number | undefined): boolean {
-  return s.userMessageCount <= SHORT_MAX_USER_MESSAGES && !s.name && !documentCount;
+  return s.userMessageCount <= SHORT_MAX_USER_MESSAGES && !s.name && !s.progress && !documentCount;
 }
 
 export interface SidebarItem {

@@ -1,6 +1,6 @@
 # Pi Viewer — 產品與實作規格
 
-狀態：Phase 1（對話閱讀）已完成並在 Docker 主機驗證；Phase 2（Pi Extension）已完成並安裝；Phase 3（文件閱讀）已完成；Phase 4 列為待辦（README「Phase 4 待辦」）。Session 進度與個人筆記已完成 S1 訊息定位，S2–S5 尚未實作（見第 8 節），獨立於 Phase 4。進度見 `README.md`。專案目錄：`/proj/pi_viewer/`。
+狀態：Phase 1（對話閱讀）已完成並在 Docker 主機驗證；Phase 2（Pi Extension）已完成並安裝；Phase 3（文件閱讀）已完成；Phase 4 列為待辦（README「Phase 4 待辦」）。Session 進度與個人筆記已完成 S1 訊息定位、S2 進度維護及 S3 進度閱讀，S4–S5 尚未實作（見第 8 節），獨立於 Phase 4。進度見 `README.md`。專案目錄：`/proj/pi_viewer/`。
 
 ## 1. 使用目的
 
@@ -83,7 +83,7 @@ Pi 容器內的文件配置：
 
 - Pi JSONL 每行一筆。以 `id`／`parentId` 還原分支，預設顯示最新有效葉節點的祖先路徑，不把不同分支按時間串接。舊版線性記錄按原順序讀取。保留壓縮前仍存在的歷史訊息，不只顯示模型上下文。
 - 寫入中的不完整尾行留待下次讀取；損毀或未知事件提示或略過，單檔錯誤不阻塞其他 Session。讀取不得觸發原檔遷移。
-- API 只接受已識別的 Session 與文件，拒絕任意絕對路徑、目錄穿越和越界符號連結。Extension 寫入也須限制在指定 Output。下載使用附件回應。
+- API 只接受已識別的 Session 與文件，拒絕任意絕對路徑、目錄穿越和越界符號連結。Extension 交付文件限制在指定 Output，進度寫入限制在啟用追蹤的 Session 的 progress/。下載使用附件回應。
 - Markdown 禁止未清理的 HTML。HTML 使用無腳本、無同源權限的 sandbox iframe 及限制性 CSP，阻擋外部請求、表單與導向；不從 Viewer 同源直接提供可執行 HTML。前端資源本機提供，不使用外部 CDN 或遙測。
 - 僅公開本機連接埠，限制 Host 與跨來源存取。索引、書籤、閱讀位置可能含敏感內容，獨立存放。不可掛入整個 `/root`、專案原始碼或 Docker Socket。
 
@@ -118,7 +118,7 @@ Pi 容器內的文件配置：
 
 **目標：** 切回實作中的 Session，30 秒內看懂上次停在哪裡、哪些成果已驗證、接下來輪到誰做什麼。讀長回答時能先留下一段值得回看的原文，不必打斷對話，也不代表同意執行該提案。
 
-S1 已支援在使用者與助理訊息上複製連結、開啟連結定位並反白整則訊息。Notes 的段落反白屬於 S4。其餘為規劃，尚未開放寫入。延續第 1–7 節的唯讀邊界，新增兩項有限權限：Extension 可在啟用追蹤後維護該 Session 的 `progress/`；Viewer 僅可透過專用 API 修改獨立的 Notes。這不啟動 Phase 4，也不引入跨 Session 的 Project、工作總覽、Agentflow 安裝或自動 Git 操作。
+S1 已支援在使用者與助理訊息上複製連結、開啟連結定位並反白整則訊息。S2 已支援 Extension 建立及更新進度，S3 已支援 Viewer 唯讀瀏覽。Notes 及段落反白屬於 S4，歸檔屬於 S5，Viewer 尚未開放寫入。延續第 1–7 節的唯讀邊界，新增兩項有限權限：Extension 可在啟用追蹤後維護該 Session 的 `progress/`；Viewer 僅可透過專用 API 修改獨立的 Notes。這不啟動 Phase 4，也不引入跨 Session 的 Project、工作總覽、Agentflow 安裝或自動 Git 操作。
 
 ### 8.1 操作流程
 

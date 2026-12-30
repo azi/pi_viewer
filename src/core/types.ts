@@ -37,7 +37,25 @@ export interface ParseWarnings {
   unterminatedTail: boolean;
 }
 
+export interface ProgressLabel {
+  state: string;
+  milestone: string;
+  updated: string;
+}
+
+export interface ProgressSnapshot extends ProgressLabel {
+  entryId: string;
+  branch: string;
+  body: string;
+}
+
+export interface ProgressView extends ProgressSnapshot {
+  log: string | null;
+  freshness: number | "other-branch" | "unknown";
+}
+
 export interface SessionSummary {
+  progress?: ProgressLabel;
   id: string;
   /** Name set with /name; null when never set or cleared. */
   name: string | null;
@@ -124,6 +142,7 @@ export interface BranchInfo {
 }
 
 export interface SessionView {
+  progress?: ProgressView;
   summary: SessionSummary;
   leafId: string | null;
   branches: BranchInfo[];

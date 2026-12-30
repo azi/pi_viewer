@@ -4,6 +4,7 @@ import { fetchDocuments, fetchSession, fetchSessions, fetchWorkspace, type Sessi
 import { Conversation, type ViewOptions } from "./components/Conversation";
 import { DocumentLibrary } from "./components/DocumentLibrary";
 import { DocumentViewer } from "./components/DocumentViewer";
+import { ProgressPanel, ProgressReader } from "./components/ProgressPanel";
 import { Outline } from "./components/Outline";
 import { SessionSidebar } from "./components/SessionSidebar";
 import { useTextSearch } from "./components/useTextSearch";
@@ -192,6 +193,7 @@ export function App() {
   const searchRef = useRef<HTMLInputElement>(null);
   const requestId = useRef(0);
   const pendingScroll = useRef<"initial" | "bottom" | "keep" | null>(null);
+  const loadedProgressAt = useRef<string | undefined>(undefined);
   const loadedUpdatedAt = useRef<string | null>(null);
   /** Conversation scroll position, restored when returning from the document pane. */
   const savedScroll = useRef<number | null>(null);
@@ -230,6 +232,7 @@ export function App() {
       if (request !== requestId.current) return;
       pendingScroll.current = mode;
       loadedUpdatedAt.current = data.summary.updatedAt;
+      loadedProgressAt.current = data.progress?.updated;
       setView(data);
       setViewError(null);
     } catch (err) {
@@ -318,11 +321,14 @@ export function App() {
       const data = await loadList();
       if (cancelled || !data || !sessionId) return;
       const s = data.sessions.find((x) => x.id === sessionId);
-      if (s && loadedUpdatedAt.current && s.updatedAt !== loadedUpdatedAt.current && !leaf) {
+      if (!s || !loadedUpdatedAt.current) return;
+      if (s.updatedAt !== loadedUpdatedAt.current && !leaf) {
         const el = scrollRef.current;
         const following = !item && convVisible && !!el && el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX;
         await loadView(sessionId, leaf, following ? "bottom" : "keep");
         if (!cancelled && !following) setHasNew(true);
+      } else if (s.progress?.updated !== loadedProgressAt.current) {
+        await loadView(sessionId, leaf, "keep");
       }
     };
     const timer = setInterval(tick, POLL_MS);
@@ -549,6 +555,7 @@ export function App() {
                   </div>
                 </div>
                 <div className="conv-meta muted small">
+                  {view.progress && <ProgressReader key={summary.id} progress={view.progress} />}
                   <span title={summary.cwd}>{summary.cwd}</span>
                   <span>建立 {formatDateTime(summary.createdAt)}</span>
                   <span>更新 {formatRelative(summary.updatedAt)}</span>
@@ -656,8 +663,10 @@ export function App() {
 
         {hasRightPanel && (
           <aside className="right-panel">
-            {sessionId && <WorkspacePanel ws={workspace} error={workspaceError} selected={route.pane !== "conv" ? route.doc : null} onOpen={openSessionDoc} />}
-            {view && convVisible && <Outline items={view.items} scrollRef={scrollRef} />}
+            <ProgressPanel key={sessionId} progress={view?.progress}>
+              {sessionId && <WorkspacePanel ws={workspace} error={workspaceError} selected={route.pane !== "conv" ? route.doc : null} onOpen={openSessionDoc} />}
+              {view && convVisible && <Outline items={view.items} scrollRef={scrollRef} />}
+            </ProgressPanel>
           </aside>
         )}
       </div>

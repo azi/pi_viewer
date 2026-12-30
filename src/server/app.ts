@@ -113,10 +113,16 @@ export function createApp(config: Config, store: SessionStore, docs: DocumentSto
 
   app.get("/api/sessions", async (c) => {
     const refresh = c.req.query("refresh") === "1";
-    const [result, list] = await Promise.all([store.scan(refresh), docs.scan(refresh).then(() => docs.list())]);
+    const [result, list] = await Promise.all([store.scan(refresh), docs.scan(refresh)]);
     const documentCounts: Record<string, number> = {};
-    for (const d of list.documents) if (d.sessionId) documentCounts[d.sessionId] = (documentCounts[d.sessionId] ?? 0) + 1;
-    return c.json({ ...result, documentCounts });
+    for (const d of list.byPath.values()) if (d.sessionId) documentCounts[d.sessionId] = (documentCounts[d.sessionId] ?? 0) + 1;
+    const sessions = result.sessions.map(s => {
+      const found = list.progress.get(s.id);
+      if (!found) return s;
+      const { state, milestone, updated } = found.snapshot;
+      return { ...s, progress: { state, milestone, updated } };
+    });
+    return c.json({ ...result, sessions, documentCounts });
   });
 
   app.get("/api/documents", async (c) => {
@@ -146,7 +152,7 @@ export function createApp(config: Config, store: SessionStore, docs: DocumentSto
     const item = c.req.query("item") ?? null;
     if (item !== null && !/^[A-Za-z0-9._-]{1,128}$/.test(item)) return c.json({ error: "invalid item" }, 400);
     try {
-      const view = await store.view(id, leaf, item);
+      const view = await store.view(id, leaf, item, await docs.progress(id));
       return view ? c.json(view) : c.json({ error: "session not found" }, 404);
     } catch (err) {
       console.error(`view ${id} failed:`, err);

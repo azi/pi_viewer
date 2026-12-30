@@ -9,7 +9,7 @@ import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { parseSession, SessionParseError, type ParsedSession } from "../core/session-parse.js";
 import { buildView, summarize } from "../core/session-view.js";
-import type { SessionSummary, SessionView } from "../core/types.js";
+import type { ProgressView, SessionSummary, SessionView } from "../core/types.js";
 
 interface FileRecord {
   file: string;
@@ -166,9 +166,9 @@ export class SessionStore {
     return { session, record };
   }
 
-  async view(id: string, leaf?: string | null, item?: string | null): Promise<SessionView | null> {
+  async view(id: string, leaf?: string | null, item?: string | null, progress?: Omit<ProgressView, "freshness">): Promise<SessionView | null> {
     const loaded = await this.load(id);
     if (!loaded) return null;
-    return buildView(loaded.session, leaf, new Date(loaded.record.mtimeMs).toISOString(), item);
+    return buildView(loaded.session, leaf, new Date(loaded.record.mtimeMs).toISOString(), item, progress);
   }
 }

@@ -70,7 +70,7 @@ export function SessionSidebar({
       <div className="sidebar-search">
         <input type="search" placeholder="篩選對話（名稱、首句、路徑）" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="篩選對話" />
         <div className="sidebar-controls">
-          <label className="toggle" title={`訊息 ≤ ${SHORT_MAX_USER_MESSAGES} 則、未命名、沒有產出文件的對話。用 /name 命名就會一直顯示。`}>
+          <label className="toggle" title={`訊息 ≤ ${SHORT_MAX_USER_MESSAGES} 則、未命名、未追蹤進度、沒有產出文件的對話。用 /name 命名就會一直顯示。`}>
             <input type="checkbox" checked={showShort} onChange={(e) => setShowShort(e.target.checked)} />
             顯示簡短對話（{shortTotal}）
           </label>
@@ -119,6 +119,7 @@ export function SessionSidebar({
                           {formatRelative(s.updatedAt)} · {s.messageCount} 則{s.branchCount > 1 ? ` · ${s.branchCount} 分支` : ""}
                           {documentCounts[s.id] ? <span className="doc-count" title="工作目錄檔案數">📄 {documentCounts[s.id]}</span> : null}
                         </span>
+                        {s.progress && <span className="progress-label">{s.progress.state} · {s.progress.milestone}</span>}
                       </a>
                     </li>
                   ))}
