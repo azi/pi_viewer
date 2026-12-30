@@ -155,8 +155,8 @@ export interface SessionView {
 // ---------- Documents (Phase 3) ----------
 
 export type DocKind = "markdown" | "html" | "spreadsheet" | "image" | "pdf" | "text" | "other";
-/** inbox/output of a session workspace, or "legacy" for files outside sessions/. */
-export type DocArea = "inbox" | "output" | "legacy";
+/** Session workspace area, or "legacy" for files outside sessions/. */
+export type DocArea = "inbox" | "output" | "progress" | "legacy";
 
 export interface DocumentInfo {
   /** Path relative to the study root, "/"-separated. Also the document's id. */
@@ -192,4 +192,5 @@ export interface WorkspaceView {
   conflicts: string[];
   inbox: DocumentInfo[];
   output: DocumentInfo[];
+  progress: DocumentInfo[];
 }

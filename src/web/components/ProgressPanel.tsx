@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import type { ProgressView } from "../../core/types";
 import { formatDateTime } from "../format";
 import { Markdown } from "./Markdown";
@@ -17,34 +17,16 @@ function Status({ progress: p }: { progress: ProgressView }) {
   );
 }
 
-/** The existing workspace and outline remain together on a second tab. */
-export function ProgressPanel({ progress, children }: { progress?: ProgressView; children: ReactNode }) {
-  const [show, setShow] = useState(true);
-  if (!progress) return children;
-  return (
-    <>
-      <div className="seg progress-tabs" role="group" aria-label="右側欄">
-        <button type="button" className={show ? "on" : ""} aria-pressed={show} onClick={() => setShow(true)}>進度</button>
-        <button type="button" className={!show ? "on" : ""} aria-pressed={!show} onClick={() => setShow(false)}>文件與目錄</button>
-      </div>
-      {show ? <div className="progress-scroll">
-        <ProgressReader progress={progress} startLog />
-        <Status progress={progress} />
-      </div> : children}
-    </>
-  );
-}
-
 /** Also reachable from the session header when the right sidebar is hidden. */
-export function ProgressReader({ progress, startLog = false }: { progress: ProgressView; startLog?: boolean }) {
+export function ProgressReader({ progress }: { progress: ProgressView }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [page, setPage] = useState<"status" | "log" | null>(null);
   return (
     <>
       <button type="button" className="text-btn progress-open" onClick={() => {
-        setPage(startLog ? "log" : "status");
+        setPage("status");
         dialog.current?.showModal();
-      }}>{startLog ? "查看 Devlog" : "進度與 Devlog"}</button>
+      }}>進度與 Devlog{progress.freshness !== 0 && " ⚠"}</button>
       <dialog className="progress-dialog" ref={dialog} aria-label="進度與 Devlog" onClose={() => setPage(null)}>
         <div className="progress-actions">
           <div className="seg">

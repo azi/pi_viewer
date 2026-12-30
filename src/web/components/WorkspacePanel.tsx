@@ -29,7 +29,7 @@ function FileList({ title, icon, files, selected, onOpen, empty }: { title: stri
   );
 }
 
-/** Inbox / output of the current session. Read-only: never creates the workspace. */
+/** Progress / output / inbox of the current session. Read-only: never creates the workspace. */
 export function WorkspacePanel({ ws, error, selected, onOpen }: { ws: WorkspaceView | null; error: string | null; selected: string | null; onOpen: (d: DocumentInfo) => void }) {
   return (
     <div className="workspace-panel">
@@ -52,6 +52,9 @@ export function WorkspacePanel({ ws, error, selected, onOpen }: { ws: WorkspaceV
       {ws?.conflicts.length ? <div className="ws-empty error">另有資料夾對應同一個 Session：{ws.conflicts.join("、")}</div> : null}
       {ws?.workspace && (
         <>
+          {ws.progress.length > 0 && (
+            <FileList title="進度" icon="📋" files={ws.progress} selected={selected} onOpen={onOpen} empty="" />
+          )}
           <FileList title="產出" icon="📤" files={ws.output} selected={selected} onOpen={onOpen} empty="尚無文件（/doc）" />
           <FileList title="輸入" icon="📥" files={ws.inbox} selected={selected} onOpen={onOpen} empty="尚無檔案（/inbox）" />
         </>

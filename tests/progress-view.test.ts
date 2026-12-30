@@ -48,6 +48,21 @@ describe("S2 files in the S3 Viewer", () => {
     expect((await get("documents")).documents).toEqual([]);
   });
 
+  it("lists only the two public progress files for preview and download", async () => {
+    await writeFile(path.join(dir, ".pending.json"), "private");
+    await writeFile(path.join(dir, "notes.md"), "private");
+    const ws = await get(`${session}/workspace`);
+    expect(ws.progress.map((d: { name: string }) => d.name)).toEqual(["status.md", "devlog.md"]);
+    expect(ws.inbox).toEqual([]);
+    expect(ws.output).toEqual([]);
+    const base = `http://localhost/files/sessions/${ws.workspace.name}/progress/`;
+    const open = (name: string) => app.request(base + name, { headers: { host: "localhost:3456" } });
+    expect(await (await open("status.md")).text()).toContain("上次停在這裡");
+    expect(await (await open("devlog.md?download=1")).text()).toContain("決策理由");
+    expect((await open(".pending.json")).status).toBe(404);
+    expect((await open("notes.md")).status).toBe(404);
+  });
+
   it("counts user questions after the checkpoint on the displayed branch only", async () => {
     const { progress } = await get(session);
     expect(progress.freshness).toBe(1);

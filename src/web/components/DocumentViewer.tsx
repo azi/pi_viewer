@@ -90,7 +90,7 @@ export function DocumentViewer({ doc, actions, refreshKey }: { doc: DocumentInfo
       ) : (
         <div className="doc-md-layout">
           <div ref={mdRef} className="doc-md">
-            <Markdown text={text} baseDir={dirOf(doc.path)} />
+            <Markdown text={text} baseDir={doc.area === "progress" ? undefined : dirOf(doc.path)} />
           </div>
           {headings.length > 1 && (
             <nav className="doc-toc" aria-label="文件目錄">

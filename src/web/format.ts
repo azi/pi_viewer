@@ -50,7 +50,7 @@ export function kindIcon(kind: string): string {
   return KIND_ICON[kind] ?? "📦";
 }
 
-export const AREA_LABEL: Record<string, string> = { inbox: "輸入", output: "產出", legacy: "舊文件" };
+export const AREA_LABEL: Record<string, string> = { inbox: "輸入", output: "產出", progress: "進度", legacy: "舊文件" };
 
 /**
  * Resolve a relative link inside a study document to a study-root path.

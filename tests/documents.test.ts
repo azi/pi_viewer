@@ -110,7 +110,7 @@ describe("workspace API", () => {
 
   it("returns null when the session has no workspace, and rejects bad ids", async () => {
     const ws = (await (await get("/api/sessions/0190ffff-1111-7000-8000-000000000000/workspace")).json()) as WorkspaceView;
-    expect(ws).toEqual({ workspace: null, conflicts: [], inbox: [], output: [] });
+    expect(ws).toEqual({ workspace: null, conflicts: [], inbox: [], output: [], progress: [] });
     expect((await get("/api/sessions/..%2Fx/workspace")).status).toBe(400);
   });
 });

@@ -4,7 +4,7 @@ import { fetchDocuments, fetchSession, fetchSessions, fetchWorkspace, type Sessi
 import { Conversation, type ViewOptions } from "./components/Conversation";
 import { DocumentLibrary } from "./components/DocumentLibrary";
 import { DocumentViewer } from "./components/DocumentViewer";
-import { ProgressPanel, ProgressReader } from "./components/ProgressPanel";
+import { ProgressReader } from "./components/ProgressPanel";
 import { Outline } from "./components/Outline";
 import { SessionSidebar } from "./components/SessionSidebar";
 import { useTextSearch } from "./components/useTextSearch";
@@ -388,7 +388,7 @@ export function App() {
 
   const sessionDoc: DocumentInfo | null = useMemo(() => {
     if (route.page !== "session" || !route.doc || !workspace) return null;
-    return [...workspace.output, ...workspace.inbox].find((d) => d.path === route.doc) ?? null;
+    return [...workspace.output, ...workspace.inbox, ...workspace.progress].find((d) => d.path === route.doc) ?? null;
   }, [route, workspace]);
 
   const libraryDoc: DocumentListItem | null = useMemo(() => (route.page === "document" && documents ? documents.find((d) => d.path === route.doc) ?? null : null), [route, documents]);
@@ -663,10 +663,8 @@ export function App() {
 
         {hasRightPanel && (
           <aside className="right-panel">
-            <ProgressPanel key={sessionId} progress={view?.progress}>
-              {sessionId && <WorkspacePanel ws={workspace} error={workspaceError} selected={route.pane !== "conv" ? route.doc : null} onOpen={openSessionDoc} />}
-              {view && convVisible && <Outline items={view.items} scrollRef={scrollRef} />}
-            </ProgressPanel>
+            {sessionId && <WorkspacePanel ws={workspace} error={workspaceError} selected={route.pane !== "conv" ? route.doc : null} onOpen={openSessionDoc} />}
+            {view && convVisible && <Outline items={view.items} scrollRef={scrollRef} />}
           </aside>
         )}
       </div>

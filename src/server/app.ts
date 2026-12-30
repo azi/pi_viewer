@@ -115,7 +115,7 @@ export function createApp(config: Config, store: SessionStore, docs: DocumentSto
     const refresh = c.req.query("refresh") === "1";
     const [result, list] = await Promise.all([store.scan(refresh), docs.scan(refresh)]);
     const documentCounts: Record<string, number> = {};
-    for (const d of list.byPath.values()) if (d.sessionId) documentCounts[d.sessionId] = (documentCounts[d.sessionId] ?? 0) + 1;
+    for (const d of list.byPath.values()) if (d.sessionId && d.area !== "progress") documentCounts[d.sessionId] = (documentCounts[d.sessionId] ?? 0) + 1;
     const sessions = result.sessions.map(s => {
       const found = list.progress.get(s.id);
       if (!found) return s;

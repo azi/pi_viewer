@@ -134,6 +134,21 @@ export class DocumentStore {
         }
       }
 
+      // Only expose the two public Markdown files of an unambiguous, tracked
+      // workspace. Never walk progress/ (it also contains recovery data).
+      for (const [sessionId, { name: workspace }] of progress) {
+        const dir = path.join(sessionsDir, workspace, "progress");
+        for (const name of ["status.md", "devlog.md"]) {
+          const file = path.join(dir, name);
+          try {
+            if (await realpath(file) !== file) continue;
+            await add(file, { name, area: "progress", sessionId, workspace, topic: parseWorkspaceDirName(workspace)!.topic });
+          } catch {
+            // An unavailable file should not prevent indexing other workspaces.
+          }
+        }
+      }
+
       // Legacy files outside sessions/.
       await walk(root, LEGACY_DEPTH, (abs, name) => add(abs, { name, area: "legacy", sessionId: null, workspace: null, topic: null }), root, SESSIONS_SUBDIR);
     } catch (err) {
@@ -146,7 +161,7 @@ export class DocumentStore {
 
   async list(): Promise<{ documents: DocumentInfo[]; error?: string }> {
     const index = await this.scan();
-    return { documents: [...index.byPath.values()], error: index.error };
+    return { documents: [...index.byPath.values()].filter(d => d.area !== "progress"), error: index.error };
   }
 
   async progress(id: string) {
@@ -170,7 +185,7 @@ export class DocumentStore {
         // none
       }
     }
-    if (!names.length) return { workspace: null, conflicts: [], inbox: [], output: [] };
+    if (!names.length) return { workspace: null, conflicts: [], inbox: [], output: [], progress: [] };
     const [name, ...conflicts] = names;
     const parsed = parseWorkspaceDirName(name)!;
     const mine = docs.filter((d) => d.workspace === name).sort((a, b) => a.name.localeCompare(b.name));
@@ -179,6 +194,7 @@ export class DocumentStore {
       conflicts,
       inbox: mine.filter((d) => d.area === "inbox"),
       output: mine.filter((d) => d.area === "output"),
+      progress: docs.filter(d => d.area === "progress" && d.workspace === name),
     };
   }
 
@@ -192,7 +208,7 @@ export class DocumentStore {
       const st = await lstat(abs);
       if (!st.isFile()) return null;
       const real = await realpath(abs);
-      if (!real.startsWith(this.rootReal + path.sep)) return null;
+      if (!real.startsWith(this.rootReal + path.sep) || (info.area === "progress" && real !== abs)) return null;
       return { abs: real, info };
     } catch {
       return null;

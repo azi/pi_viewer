@@ -290,14 +290,12 @@ body.resizing iframe { pointer-events: none; }
 /* workspace panel */
 .right-panel { overflow: hidden; }
 .progress-label { display: block; color: var(--accent); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.progress-tabs { align-self: flex-start; margin: 12px 12px 0; }
 .progress-scroll { min-height: 0; overflow-y: auto; padding: 14px; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .progress-status > strong, .text-btn.progress-open { color: var(--accent); }
 .progress-status .md { margin-top: 16px; }
 .progress-scroll .task-list-item { list-style: none; }
 .progress-scroll .task-list-item > input { margin-left: -1.5em; }
 .progress-status .md h2 { font-size: 1.05em; border-top: 1px solid var(--border); padding-top: 12px; }
-.progress-scroll > .progress-open { float: right; font-size: 12px; }
 .progress-dialog { padding: 0; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); width: min(780px, 92vw); max-height: 85vh; white-space: normal; text-align: left; }
 .progress-dialog[open] { display: flex; flex-direction: column; }
 .progress-dialog::backdrop { background: rgb(0 0 0 / .4); }
