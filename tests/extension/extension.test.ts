@@ -15,13 +15,18 @@ function setup(opts: { sessionName?: string; persistent?: boolean; hasUI?: boole
   const commands = new Map<string, { handler: (args: string, ctx: unknown) => Promise<void>; getArgumentCompletions?: (p: string) => unknown }>();
   const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
   let tool: { execute: (...a: unknown[]) => Promise<{ content: { text: string }[]; details: Record<string, unknown> }> } | undefined;
+  const tools = new Map<string, NonNullable<typeof tool>>();
+  const branch: Array<{ id: string; type: string; [key: string]: unknown }> = [{ id: "u1", type: "message", message: { role: "user" } }];
   const sent: Sent[] = [];
   const notes: Array<[string, string]> = [];
   let sessionName = opts.sessionName;
 
   const pi = {
     registerCommand: (name: string, def: never) => commands.set(name, def),
-    registerTool: (def: never) => (tool = def),
+    registerTool: (def: NonNullable<typeof tool> & { name: string }) => {
+      tools.set(def.name, def);
+      if (def.name === "save_document") tool = def;
+    },
     registerMessageRenderer: vi.fn(),
     on: (event: string, handler: never) => handlers.set(event, handler),
     sendMessage: (message: Sent["message"], options?: Sent["options"]) => sent.push({ message, options }),
@@ -35,9 +40,12 @@ function setup(opts: { sessionName?: string; persistent?: boolean; hasUI?: boole
     ui: {
       notify: (msg: string, level: string) => notes.push([level, msg]),
       input: vi.fn(async () => opts.inputAnswer),
+      confirm: vi.fn(async () => true),
     },
     sessionManager: {
       getSessionId: () => ID,
+      getBranch: () => branch,
+      getLeafId: () => branch.at(-1)?.id,
       getSessionFile: () => (opts.persistent === false ? undefined : `/tmp/sessions/x_${ID}.jsonl`),
       getHeader: () => ({ type: "session", id: ID, timestamp: "2026-10-01T10:00:00" }),
     },
@@ -46,7 +54,12 @@ function setup(opts: { sessionName?: string; persistent?: boolean; hasUI?: boole
   const run = (name: string, args = "") => commands.get(name)!.handler(args, ctx);
   const save = (params: Record<string, unknown>) => tool!.execute("call-1", params, undefined, undefined, ctx);
   const last = () => sent.at(-1)!;
-  return { run, save, sent, notes, last, ctx, handlers, commands, rename: (n: string) => (sessionName = n) };
+  const update = (params: Record<string, unknown>) => tools.get("update_progress")!.execute("call-2", params, undefined, undefined, ctx);
+  const command = async (action: string) => {
+    await run("progress", action);
+    if (last().options?.triggerTurn) branch.push({ ...last().message, type: "custom_message", id: `cmd${sent.length}` });
+  };
+  return { run, save, sent, notes, last, ctx, handlers, commands, update, command, branch, rename: (n: string) => (sessionName = n) };
 }
 
 let study: string;
@@ -187,6 +200,63 @@ describe("flow B: conversation first", () => {
     const t = setup();
     await expect(t.save({ filename: "t", format: "xlsx", topic: "x", sheets: [] })).rejects.toThrow(/文件未儲存/);
     expect(readdirSync(path.join(wsDir(), "output"))).toEqual([]);
+  });
+});
+
+describe("progress tracking", () => {
+  const draft = {
+    revision: "init", status: "規劃中", milestone: "登入", current: "討論登入方式", next: "使用者確認",
+    goal: "支援登入", roadmap: "- [ ] 登入", proven: "未驗證", questions: "用哪個帳號？", blockers: "無",
+    event: { title: "登入方式", body: "討論中" },
+  };
+
+  it("does not create files without explicit activation and interactive confirmation", async () => {
+    const t = setup({ hasUI: true });
+    await t.run("progress");
+    expect(t.last().message.content).toContain("尚未啟用");
+    await expect(t.update(draft)).rejects.toThrow("尚未啟用");
+    await t.command("init");
+    t.ctx.ui.confirm.mockResolvedValueOnce(false);
+    await expect(t.update(draft)).rejects.toThrow("未確認");
+    expect(t.ctx.ui.confirm).toHaveBeenCalledWith(expect.any(String), expect.stringContaining("討論登入方式"));
+    expect(existsSync(sessionsDir())).toBe(false);
+  });
+
+  it("resumes tracking and merges corrections, verification and commit into one event", async () => {
+    const t = setup({ hasUI: true });
+    await t.command("init");
+    const first = await t.update(draft);
+    const resumed = setup({ hasUI: true });
+    resumed.branch.push(...t.branch.slice(1), { type: "message", id: "u2", message: { role: "user" } });
+    const prompt = { systemPromptOptions: { sections: {} as Record<string, string> } };
+    await resumed.handlers.get("before_agent_start")!(prompt, resumed.ctx);
+    expect(prompt.systemPromptOptions.sections.session_progress).toContain(first.details.revision);
+    expect(prompt.systemPromptOptions.sections.session_progress).toContain("D-001");
+    const revised = { ...draft, revision: first.details.revision, current: "已驗證", event: { id: "D-001", title: "登入驗證", body: "已測試" } };
+    const second = await resumed.update(revised);
+    await expect(resumed.update(revised)).rejects.toThrow("已變更");
+    await resumed.update({ ...revised, revision: second.details.revision, event: { title: "登入驗證", body: "已測試，commit 123" } });
+    expect(resumed.ctx.ui.confirm).not.toHaveBeenCalled();
+    const log = readFileSync(path.join(wsDir(), "progress/devlog.md"), "utf8");
+    expect(log.match(/^## D-/gm)).toHaveLength(1);
+    expect(log).toContain("commit 123");
+    expect(log).toContain("?item=u2");
+    await resumed.run("progress", "init");
+    expect(resumed.last().message.content).toContain("已驗證");
+    expect(resumed.last().options?.triggerTurn).toBeUndefined();
+  });
+
+  it("requires explicit reconciliation on a different branch", async () => {
+    const t = setup({ hasUI: true });
+    await t.command("init");
+    const { details } = await t.update(draft);
+    t.branch.pop();
+    const next = { ...draft, revision: details.revision };
+    await expect(t.update(next)).rejects.toThrow("其他分支");
+    await t.command("update");
+    t.ctx.ui.confirm.mockResolvedValueOnce(false);
+    await expect(t.update(next)).rejects.toThrow("未確認");
+    expect(t.ctx.ui.confirm).toHaveBeenCalledTimes(2);
   });
 });
 
